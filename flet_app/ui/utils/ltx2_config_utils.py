@@ -494,8 +494,10 @@ def update_ltx2_ui_from_toml(training_tab_container, toml_data: dict) -> None:
             try:
                 from flet_app.ui.pages.training_config import trainer_dropdown_ref
                 if trainer_dropdown_ref and trainer_dropdown_ref.current:
-                    if callable(getattr(trainer_dropdown_ref.current, 'on_change', None)):
-                        trainer_dropdown_ref.current.on_change(ft.ControlEvent('change'))
+                    _h = (getattr(trainer_dropdown_ref.current, 'on_select', None)
+                          or getattr(trainer_dropdown_ref.current, 'on_change', None))
+                    if callable(_h):
+                        _h(ft.ControlEvent('change'))
             except Exception:
                 pass
 
@@ -507,8 +509,9 @@ def update_ltx2_ui_from_toml(training_tab_container, toml_data: dict) -> None:
                 def _trigger_model_change(control):
                     ctrl_label = getattr(control, 'label', None)
                     if ctrl_label == 'Model Type' and isinstance(control, ft.Dropdown):
-                        if hasattr(control, 'on_change') and control.on_change:
-                            control.on_change(ft.ControlEvent('change'))
+                        _h = getattr(control, 'on_select', None) or getattr(control, 'on_change', None)
+                        if _h:
+                            _h(ft.ControlEvent('change'))
                             return True
                     if hasattr(control, 'controls') and control.controls:
                         for c in control.controls:
@@ -757,9 +760,8 @@ def update_ltx2_ui_from_toml(training_tab_container, toml_data: dict) -> None:
                 ctrl_label = getattr(control, 'label', None)
                 ctrl_data = getattr(control, 'data', None)
                 if (ctrl_label == 'lr_warmup_steps' or ctrl_data == 'lr_warmup_steps') and isinstance(control, ft.TextField):
-                    control.visible = (value == 'constant_with_warmup')
-                    if hasattr(control, 'page') and control.page:
-                        control.update()
+                    from flet_app.ui.pages.training_config import set_field_overrides
+                    set_field_overrides({"lr_warmup_steps": value == 'constant_with_warmup'})
 
             config_content = getattr(training_tab_container, 'config_page_content', None)
             if config_content:

@@ -29,7 +29,7 @@ def _create_open_content(page: ft.Page) -> ft.Column:
             color=ft.Colors.BLUE_GREY_700,
             weight=ft.FontWeight.BOLD
         ),
-        margin=ft.margin.only(bottom=5)
+        margin=ft.Margin.only(bottom=5)
     )
 
     # No input field needed for Open dialog - just file selection
@@ -134,7 +134,7 @@ def _create_open_content(page: ft.Page) -> ft.Column:
                     height=30,
                     bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if sort_mode == "name" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                     border_radius=4,
-                    padding=ft.padding.symmetric(horizontal=10, vertical=5),
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=5),
                     on_click=lambda _: toggle_name_sort(),
                     ink=True
                 ),
@@ -157,7 +157,7 @@ def _create_open_content(page: ft.Page) -> ft.Column:
                     height=30,
                     bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if sort_mode == "date" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                     border_radius=4,
-                    padding=ft.padding.symmetric(horizontal=10, vertical=5),
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=5),
                     on_click=lambda _: toggle_date_sort(),
                     ink=True
                 )
@@ -170,11 +170,11 @@ def _create_open_content(page: ft.Page) -> ft.Column:
 
                     file_row = ft.Row([
                         ft.TextButton(
-                            text=str(rel_path).replace('\\', '/'),
+                            content=str(rel_path).replace('\\', '/'),
                             on_click=lambda _, fp=rel_path, full=full_path: open_file(fp, full),
                             style=ft.ButtonStyle(
-                                alignment=ft.alignment.center_left,
-                                padding=ft.padding.symmetric(horizontal=10, vertical=5)
+                                alignment=ft.Alignment.CENTER_LEFT,
+                                padding=ft.Padding.symmetric(horizontal=10, vertical=5)
                             ),
                             width=360  # Increased from 300 to match header
                         ),
@@ -283,8 +283,8 @@ def _create_open_content(page: ft.Page) -> ft.Column:
             auto_scroll=False
         ),
         height=300,  # Fixed reasonable height, but PopupDialogBase can handle larger content
-        margin=ft.margin.only(top=10),
-        border=ft.border.all(1, ft.Colors.OUTLINE),
+        margin=ft.Margin.only(top=10),
+        border=ft.Border.all(1, ft.Colors.OUTLINE),
         border_radius=8,
         padding=5,
         width=500  # Increased from 450 to use full dialog width (550px - padding)
@@ -348,7 +348,7 @@ def _create_save_as_content(page: ft.Page) -> ft.Column:
             color=ft.Colors.BLUE_GREY_700,
             weight=ft.FontWeight.BOLD
         ),
-        margin=ft.margin.only(bottom=5)
+        margin=ft.Margin.only(bottom=5)
     )
 
     # Main input area with path field and Save button
@@ -360,7 +360,7 @@ def _create_save_as_content(page: ft.Page) -> ft.Column:
             expand=True,
             on_change=lambda e: update_filename(e.control.value)
         ),
-        ft.ElevatedButton(
+        ft.Button(
             "Save",
             icon=ft.Icons.SAVE,
             style=ft.ButtonStyle(
@@ -466,7 +466,7 @@ def _create_save_as_content(page: ft.Page) -> ft.Column:
                     height=30,
                     bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if sort_mode == "name" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                     border_radius=4,
-                    padding=ft.padding.symmetric(horizontal=10, vertical=5),
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=5),
                     on_click=lambda _: toggle_name_sort(),
                     ink=True
                 ),
@@ -489,7 +489,7 @@ def _create_save_as_content(page: ft.Page) -> ft.Column:
                     height=30,
                     bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if sort_mode == "date" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                     border_radius=4,
-                    padding=ft.padding.symmetric(horizontal=10, vertical=5),
+                    padding=ft.Padding.symmetric(horizontal=10, vertical=5),
                     on_click=lambda _: toggle_date_sort(),
                     ink=True
                 )
@@ -502,11 +502,11 @@ def _create_save_as_content(page: ft.Page) -> ft.Column:
 
                     file_row = ft.Row([
                         ft.TextButton(
-                            text=str(rel_path).replace('\\', '/'),
+                            content=str(rel_path).replace('\\', '/'),
                             on_click=lambda _, fp=rel_path: on_file_click(fp),
                             style=ft.ButtonStyle(
-                                alignment=ft.alignment.center_left,
-                                padding=ft.padding.symmetric(horizontal=10, vertical=5)
+                                alignment=ft.Alignment.CENTER_LEFT,
+                                padding=ft.Padding.symmetric(horizontal=10, vertical=5)
                             ),
                             width=360  # Increased from 300 to match header
                         ),
@@ -622,8 +622,8 @@ def _create_save_as_content(page: ft.Page) -> ft.Column:
             auto_scroll=False
         ),
         height=300,  # Fixed reasonable height, but PopupDialogBase can handle larger content
-        margin=ft.margin.only(top=10),
-        border=ft.border.all(1, ft.Colors.OUTLINE),
+        margin=ft.Margin.only(top=10),
+        border=ft.Border.all(1, ft.Colors.OUTLINE),
         border_radius=8,
         padding=5,
         width=500  # Increased from 450 to use full dialog width (550px - padding)
@@ -694,7 +694,7 @@ def _show_save_as_overlay(page: ft.Page, dialog_content: ft.Control):
             elevation=5
         ),
         bgcolor=ft.Colors.with_opacity(0.5, ft.Colors.BLACK),
-        alignment=ft.alignment.center,
+        alignment=ft.Alignment.CENTER,
         expand=True,
         visible=True
     )
@@ -741,7 +741,7 @@ def _show_open_overlay(page: ft.Page, dialog_content: ft.Control):
             elevation=5
         ),
         bgcolor=ft.Colors.with_opacity(0.5, ft.Colors.BLACK),
-        alignment=ft.alignment.center,
+        alignment=ft.Alignment.CENTER,
         expand=True,
         visible=True
     )

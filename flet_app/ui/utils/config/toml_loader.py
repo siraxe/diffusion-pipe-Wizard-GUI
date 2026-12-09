@@ -477,12 +477,12 @@ def apply_all_values(container: Any, label_vals: dict, page: Any) -> None:
                     trainer_dropdown_ref.current.value = str(label_vals['Trainer'])
                     if trainer_dropdown_ref.current.page:
                         trainer_dropdown_ref.current.update()
-                    if callable(getattr(trainer_dropdown_ref.current, 'on_change', None)):
+                    if callable(getattr(trainer_dropdown_ref.current, "on_select", None) or getattr(trainer_dropdown_ref.current, "on_change", None)):
                         class _E: pass
                         e = _E()
                         setattr(e, 'control', trainer_dropdown_ref.current)
                         setattr(e, 'page', page)
-                        trainer_dropdown_ref.current.on_change(e)
+                        (getattr(trainer_dropdown_ref.current, "on_select", None) or trainer_dropdown_ref.current.on_change)(e)
             except Exception:
                 pass
 
@@ -499,12 +499,12 @@ def apply_all_values(container: Any, label_vals: dict, page: Any) -> None:
                     # at module level (the old import raised ImportError which
                     # was silently swallowed, so visibility never updated on
                     # first open). Call the dropdown's bound handler instead.
-                    if callable(getattr(model_type_dropdown_ref.current, 'on_change', None)):
+                    if callable(getattr(model_type_dropdown_ref.current, "on_select", None) or getattr(model_type_dropdown_ref.current, "on_change", None)):
                         class _E: pass
                         e = _E()
                         setattr(e, 'control', model_type_dropdown_ref.current)
                         setattr(e, 'page', page)
-                        model_type_dropdown_ref.current.on_change(e)
+                        (getattr(model_type_dropdown_ref.current, "on_select", None) or model_type_dropdown_ref.current.on_change)(e)
             except Exception:
                 pass
 
@@ -722,28 +722,11 @@ def update_ui_from_toml(container: Any, toml_data: dict) -> None:
         mt_val = str(label_vals.get('Model Type', '')).strip().lower()
         h3_trainer = str(toml_data.get('model', {}).get('trainer', label_vals.get('Trainer', '')) or '').strip().lower()
         if mt_val in ('minimaxh3', 'minimax-h3', 'minimax_h3', 'mmh3', 'minimaxh') and h3_trainer == 'musubi':
-            from flet_app.ui.pages.training_config import (
-                tokenizer_path_field_ref,
-                vae_path_field_ref,
-                vae_audio_path_field_ref,
-                model_path_field_ref,
-                adapter_path_field_ref,
-                text_encoder_row_ref,
-            )
-            for ref in (tokenizer_path_field_ref, vae_path_field_ref,
-                        vae_audio_path_field_ref, model_path_field_ref,
-                        adapter_path_field_ref):
-                if ref and ref.current:
-                    ref.current.visible = True
-                    if ref.current.page:
-                        ref.current.update()
-            # adapter_path shares the model_path row (half width each)
-            if model_path_field_ref and model_path_field_ref.current:
-                model_path_field_ref.current.col = 6
-            if text_encoder_row_ref and text_encoder_row_ref.current:
-                text_encoder_row_ref.current.visible = True
-                if text_encoder_row_ref.current.page:
-                    text_encoder_row_ref.current.page.update()
+            from flet_app.ui.pages.training_config import set_field_overrides
+            set_field_overrides({
+                "tokenizer_path": True, "vae_path": True, "vae_audio_path": True,
+                "model_path": True, "adapter_path": True, "text_encoder_path": True,
+            })
     except Exception:
         pass
 

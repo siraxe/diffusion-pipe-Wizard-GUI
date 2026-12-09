@@ -835,50 +835,25 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
     # them visible here.
     if is_minimax_h3_musubi:
         try:
-            from flet_app.ui.pages.training_config import (
-                tokenizer_path_field_ref,
-                vae_path_field_ref,
-                vae_audio_path_field_ref,
-                text_encoder_row_ref,
-                model_path_field_ref,
-                adapter_path_field_ref,
-            )
-            for ref in (tokenizer_path_field_ref, vae_path_field_ref,
-                        vae_audio_path_field_ref, model_path_field_ref,
-                        adapter_path_field_ref):
-                if ref and ref.current:
-                    ref.current.visible = True
-                    if ref.current.page:
-                        ref.current.page.update()
-            # adapter_path shares the model_path row (half width each)
-            if model_path_field_ref and model_path_field_ref.current:
-                model_path_field_ref.current.col = 6
-            if text_encoder_row_ref and text_encoder_row_ref.current:
-                text_encoder_row_ref.current.visible = True
-                if text_encoder_row_ref.current.page:
-                    text_encoder_row_ref.current.page.update()
+            from flet_app.ui.pages.training_config import set_field_overrides
+            set_field_overrides({
+                "tokenizer_path": True, "vae_path": True, "vae_audio_path": True,
+                "model_path": True, "adapter_path": True, "text_encoder_path": True,
+            })
         except Exception:
             pass
 
     # Apply visibility + any provided values
     update_wan_fields_visibility(is_wan22, label_vals.get('min_t'), label_vals.get('max_t'))
     try:
-        from flet_app.ui.pages.training_config import update_wan22_ckpt_visibility, update_longcat_ckpt_visibility
+        from flet_app.ui.pages.training_config import (
+            update_wan22_ckpt_visibility, update_longcat_ckpt_visibility,
+            set_field_overrides)
         update_wan22_ckpt_visibility(is_wan22, label_vals.get('ckpt_path'))
         update_longcat_ckpt_visibility(is_longcat, label_vals.get('ckpt_path'))
-
-        # Also control the ckpt_path_row_ref visibility (same logic as on_model_type_change)
-        from flet_app.ui.pages.training_config import ckpt_path_row_ref, ckpt_path_field_ref
-        if ckpt_path_row_ref.current:
-            should_be_visible = (is_wan22 or is_longcat or is_wan or is_hunyuan_video)
-            ckpt_path_row_ref.current.visible = should_be_visible
-
-            # Also ensure field-level visibility is set
-            if ckpt_path_field_ref.current:
-                ckpt_path_field_ref.current.visible = should_be_visible
-
-            if ckpt_path_row_ref.current.page:
-                ckpt_path_row_ref.current.page.update()
+        # row and field share the "ckpt_path" key
+        set_field_overrides(
+            {"ckpt_path": bool(is_wan22 or is_longcat or is_wan or is_hunyuan_video)})
     except Exception:
         pass
     update_auraflow_fields_visibility(is_auraflow, label_vals.get('max_sequence_length'))
@@ -950,17 +925,13 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
     if is_flux3:
         try:
             from flet_app.ui.pages.training_config import (
-                control_noise_field_ref,
-                paired_shift_field_ref,
-            )
+                control_noise_field_ref, paired_shift_field_ref, set_field_overrides)
+            set_field_overrides({"control_noise": True, "paired_shift": True})
             for ref, key in ((control_noise_field_ref, 'control_noise'), (paired_shift_field_ref, 'paired_shift')):
                 if ref and ref.current:
-                    ref.current.visible = True
                     val = label_vals.get(key)
                     if val is not None:
                         ref.current.value = str(val)
-                    if ref.current.page:
-                        ref.current.page.update()
         except Exception:
             pass
 
@@ -969,14 +940,13 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
     # it appears on first load and apply the value from the TOML.
     if is_fibo2:
         try:
-            from flet_app.ui.pages.training_config import text_length_field_ref
+            from flet_app.ui.pages.training_config import (
+                text_length_field_ref, set_field_overrides)
+            set_field_overrides({"text_length": True})
             if text_length_field_ref and text_length_field_ref.current:
-                text_length_field_ref.current.visible = True
                 val = label_vals.get('text_length')
                 if val is not None:
                     text_length_field_ref.current.value = str(val)
-                if text_length_field_ref.current.page:
-                    text_length_field_ref.current.page.update()
         except Exception:
             pass
 
@@ -984,29 +954,10 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
     # shared flux2-row visibility pass above (which force-shows it).
     if is_qwen_image_2_1:
         try:
-            from flet_app.ui.pages.training_config import flux2_shift_field_ref
-            if flux2_shift_field_ref and flux2_shift_field_ref.current:
-                flux2_shift_field_ref.current.visible = False
-                if flux2_shift_field_ref.current.page:
-                    flux2_shift_field_ref.current.page.update()
-        except Exception:
-            pass
-        # adapter_path lives on the (hidden) model_path row; force it visible
-        # at full width together with its row.
-        try:
-            from flet_app.ui.pages.training_config import (
-                adapter_path_field_ref,
-                checkpoint_row_ref,
-            )
-            if adapter_path_field_ref and adapter_path_field_ref.current:
-                adapter_path_field_ref.current.visible = True
-                adapter_path_field_ref.current.col = 12
-                if adapter_path_field_ref.current.page:
-                    adapter_path_field_ref.current.page.update()
-            if checkpoint_row_ref and checkpoint_row_ref.current:
-                checkpoint_row_ref.current.visible = True
-                if checkpoint_row_ref.current.page:
-                    checkpoint_row_ref.current.page.update()
+            from flet_app.ui.pages.training_config import set_field_overrides
+            # shift hidden; adapter alone on the (hidden) model_path row at col 12
+            set_field_overrides({"flux2_shift": False, "adapter_path": True,
+                                 "__row_model_path__": True})
         except Exception:
             pass
 
@@ -1015,33 +966,24 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
     if is_minimax_h3_dpipe:
         try:
             from flet_app.ui.pages.training_config import (
-                vae_audio_path_field_ref,
-                image_shift_field_ref,
-                cfg_field_ref,
-                adapter_path_field_ref,
-                checkpoint_row_ref,
-            )
+                vae_audio_path_field_ref, image_shift_field_ref, cfg_field_ref,
+                adapter_path_field_ref, set_field_overrides)
+            set_field_overrides({"vae_audio_path": True, "image_shift": True,
+                                 "cfg": True, "adapter_path": True,
+                                 "__row_model_path__": True})
             for ref, val in (
                 (vae_audio_path_field_ref, label_vals.get('vae_audio_path')),
                 (image_shift_field_ref, label_vals.get('image_shift')),
                 (cfg_field_ref, label_vals.get('cfg')),
                 (adapter_path_field_ref, label_vals.get('adapter_path')),
             ):
-                if ref and ref.current:
-                    ref.current.visible = True
-                    if val is not None:
-                        ref.current.value = str(val)
-                    if ref.current.page:
-                        ref.current.page.update()
-            # adapter_path lives on the (hidden) model_path row; force it
-            # visible at full width together with its row.
-            if adapter_path_field_ref and adapter_path_field_ref.current:
-                adapter_path_field_ref.current.col = 12
-                if adapter_path_field_ref.current.page:
-                    adapter_path_field_ref.current.page.update()
-            if checkpoint_row_ref and checkpoint_row_ref.current:
-                checkpoint_row_ref.current.visible = True
-                if checkpoint_row_ref.current.page:
-                    checkpoint_row_ref.current.page.update()
+                if ref and ref.current and val is not None:
+                    ref.current.value = str(val)
         except Exception:
             pass
+
+    try:
+        from flet_app.ui.pages.training_config import apply_visibility
+        apply_visibility(page)
+    except Exception:
+        pass

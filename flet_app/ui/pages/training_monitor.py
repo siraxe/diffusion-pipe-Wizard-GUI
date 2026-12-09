@@ -1,4 +1,6 @@
 import flet as ft
+import flet_charts as fc
+from flet_app.url_utils import launch_url
 from .._styles import create_textfield, add_section_title
 from ..utils.console_cleanup import cleanup_training_console
 import subprocess
@@ -455,7 +457,7 @@ def get_training_monitor_page_content():
                         ft.Text(name, size=12, color=ft.Colors.BLUE_GREY_500, weight=ft.FontWeight.BOLD),
                     ], spacing=8),
                     expand=True,  # Use expand for percentage-based width
-                    alignment=ft.alignment.center_left,
+                    alignment=ft.Alignment.CENTER_LEFT,
                 ),
                 # Epoch loss - 33% width, left aligned
                 ft.Container(
@@ -467,16 +469,16 @@ def get_training_monitor_page_content():
                         weight=ft.FontWeight.NORMAL
                     ),
                     expand=True,  # Use expand for percentage-based width
-                    alignment=ft.alignment.center_left,
+                    alignment=ft.Alignment.CENTER_LEFT,
                 ),
                 # Date - 33% width, right aligned
                 ft.Container(
                     content=ft.Text(date_str, size=12, color=ft.Colors.BLUE_GREY_600),
                     expand=True,  # Use expand for percentage-based width
-                    alignment=ft.alignment.center_right,
+                    alignment=ft.Alignment.CENTER_RIGHT,
                 ),
             ], alignment=ft.MainAxisAlignment.START, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            padding=ft.padding.symmetric(horizontal=8, vertical=8),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=8),
             border_radius=6,
             bgcolor=bg_selected if is_selected else bg_default,
             tooltip=full_path or None,
@@ -577,14 +579,10 @@ def get_training_monitor_page_content():
                     y_max = y_min + 1
                 return x_min, x_max, y_min, y_max
 
-            def _apply_axis_interval(axis: ft.ChartAxis | None, span: float):
+            def _apply_axis_interval(axis: fc.ChartAxis | None, span: float):
                 if axis is None:
                     return
                 axis.show_labels = True
-                if span <= 0:
-                    axis.labels_interval = 1
-                    return
-                axis.labels_interval = max(0.01, span / 4)
 
             chart_a = chart_refs.get("a")
             chart_b = chart_refs.get("b")
@@ -593,12 +591,12 @@ def get_training_monitor_page_content():
                 ax_b_min, ax_b_max, ay_b_min, ay_b_max = axis_bounds(graph_b_points)
 
                 chart_a.data_series = [
-                    ft.LineChartData(
-                        data_points=[ft.LineChartDataPoint(x, y) for x, y in graph_a_points],
+                    fc.LineChartData(
+                        points=[fc.LineChartDataPoint(x, y) for x, y in graph_a_points],
                         stroke_width=2,
                         color=ft.Colors.BLUE,
                         curved=True,
-                        stroke_cap_round=True,
+                        rounded_stroke_cap=True,
                     )
                 ]
                 chart_a.min_x = ax_a_min
@@ -607,12 +605,12 @@ def get_training_monitor_page_content():
                 chart_a.max_y = ay_a_max
 
                 chart_b.data_series = [
-                    ft.LineChartData(
-                        data_points=[ft.LineChartDataPoint(x, y) for x, y in graph_b_points],
+                    fc.LineChartData(
+                        points=[fc.LineChartDataPoint(x, y) for x, y in graph_b_points],
                         stroke_width=2,
                         color=ft.Colors.GREEN,
                         curved=True,
-                        stroke_cap_round=True,
+                        rounded_stroke_cap=True,
                     )
                 ]
                 chart_b.min_x = ax_b_min
@@ -850,7 +848,7 @@ def get_training_monitor_page_content():
                                     try:
                                         # Use same method as Monitor button - launch_url through content.page
                                         if hasattr(content, 'page') and content.page:
-                                            content.page.launch_url(server_url)
+                                            launch_url(server_url)
                                             print(f"[Download] Browser opened with URL: {server_url}")
                                         else:
                                             # Fallback to Windows browser if page context not available
@@ -896,8 +894,12 @@ def get_training_monitor_page_content():
     def perform_monitor_delete(_: ft.ControlEvent | None = None, dialog: ft.AlertDialog | None = None):
         selected_path = monitor_selected["full"]
         selected_name = monitor_selected["name"]
-        if dialog is not None and dialog.page:
-            dialog.page.close(dialog)
+        if dialog is not None:
+            dialog.open = False
+            try:
+                dialog.update()
+            except RuntimeError:
+                pass
         if selected_path and selected_path != "(no folder selected)":
             try:
                 # Confirm deletion
@@ -975,25 +977,25 @@ def get_training_monitor_page_content():
         content=ft.Row([
             # Folder name - 33% width, left aligned
             ft.Container(
-                content=ft.TextButton(text="Name", on_click=monitor_on_name_click),
+                content=ft.TextButton(content="Name", on_click=monitor_on_name_click),
                 expand=True,
-                alignment=ft.alignment.center_left,
+                alignment=ft.Alignment.CENTER_LEFT,
             ),
             # Epoch loss - 33% width, left aligned
             ft.Container(
-                content=ft.TextButton(text="Epoch Loss", on_click=monitor_on_loss_click),
+                content=ft.TextButton(content="Epoch Loss", on_click=monitor_on_loss_click),
                 expand=True,
-                alignment=ft.alignment.center_left,
+                alignment=ft.Alignment.CENTER_LEFT,
             ),
             # Date - 33% width, right aligned
             ft.Container(
-                content=ft.TextButton(text="Date", on_click=monitor_on_date_click),
+                content=ft.TextButton(content="Date", on_click=monitor_on_date_click),
                 expand=True,
-                alignment=ft.alignment.center_right,
+                alignment=ft.Alignment.CENTER_RIGHT,
             ),
         ], alignment=ft.MainAxisAlignment.START, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-        padding=ft.padding.symmetric(horizontal=8, vertical=6),
-        border=ft.border.only(bottom=ft.BorderSide(1, ft.Colors.with_opacity(0.15, ft.Colors.OUTLINE))),
+        padding=ft.Padding.symmetric(horizontal=8, vertical=6),
+        border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.with_opacity(0.15, ft.Colors.OUTLINE))),
     )
 
     def monitor_refresh(_: ft.ControlEvent | None = None):
@@ -1003,7 +1005,7 @@ def get_training_monitor_page_content():
     monitor_refresh_ctrl["btn"] = monitor_refresh_btn
 
     monitor_download_btn = ft.TextButton(
-        text="Download",
+        content="Download",
         icon=ft.Icons.DOWNLOAD,
         on_click=monitor_on_download_click,
         disabled=True,
@@ -1020,7 +1022,7 @@ def get_training_monitor_page_content():
         disabled=True
     )
     monitor_delete_btn = ft.TextButton(
-        text="Delete",
+        content="Delete",
         icon=ft.Icons.DELETE,
         on_click=monitor_on_delete_click,
         disabled=True,
@@ -1042,8 +1044,8 @@ def get_training_monitor_page_content():
             )
         ], spacing=0, expand=True),
         height=300,
-        margin=ft.margin.only(top=10),
-        border=ft.border.all(1, ft.Colors.OUTLINE),
+        margin=ft.Margin.only(top=10),
+        border=ft.Border.all(1, ft.Colors.OUTLINE),
         border_radius=8,
         padding=5,
     )
@@ -1091,7 +1093,7 @@ def get_training_monitor_page_content():
                 ft.Container(expand=True),
                 ft.Text(date_str, size=12, color=ft.Colors.BLUE_GREY_600),
             ], alignment=ft.MainAxisAlignment.START, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-            padding=ft.padding.symmetric(horizontal=8, vertical=8),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=8),
             border_radius=6,
             bgcolor=(bg_selected if is_sel else bg_default),
             tooltip=full_path or None,
@@ -1167,10 +1169,10 @@ def get_training_monitor_page_content():
             if e and getattr(e, 'page', None):
                 # Open the current link text if visible
                 if left_info_link and left_info_link.text:
-                    e.page.launch_url(left_info_link.text)
+                    launch_url(left_info_link.text)
         except Exception:
             pass
-    left_info_link = ft.TextButton(text="", on_click=_open_tb, visible=False)
+    left_info_link = ft.TextButton(content="", on_click=_open_tb, visible=False)
     left_info_container = ft.Row([left_info_prefix, left_info_link], spacing=6, visible=False)
 
     # Tensorboard process state
@@ -1249,7 +1251,7 @@ def get_training_monitor_page_content():
                     left_info_container.update()
                 # Auto-open URL
                 try:
-                    content.page.launch_url(url)
+                    launch_url(url)
                 except Exception:
                     pass
         except Exception:
@@ -1258,8 +1260,12 @@ def get_training_monitor_page_content():
     def perform_tensorboard_delete(_: ft.ControlEvent | None = None, dialog: ft.AlertDialog | None = None):
         selected_path = selected["full"]
         selected_name = selected["display"]
-        if dialog is not None and dialog.page:
-            dialog.page.close(dialog)
+        if dialog is not None:
+            dialog.open = False
+            try:
+                dialog.update()
+            except RuntimeError:
+                pass
         if selected_path and selected_path != "":
             try:
                 # Confirm deletion
@@ -1324,6 +1330,10 @@ def get_training_monitor_page_content():
             perform_tensorboard_delete()
             return
 
+        def close_confirm_dialog(_e=None):
+            confirm_dialog.open = False
+            page.update()
+
         confirm_dialog = ft.AlertDialog(
             modal=True,
             title=ft.Text("Delete folder?"),
@@ -1333,11 +1343,11 @@ def get_training_monitor_page_content():
             ),
             actions=[
                 ft.TextButton(
-                    text="Cancel",
-                    on_click=lambda e: page.close(confirm_dialog),
+                    content="Cancel",
+                    on_click=close_confirm_dialog,
                 ),
                 ft.FilledButton(
-                    text="Delete",
+                    content="Delete",
                     icon=ft.Icons.DELETE_FOREVER,
                     style=ft.ButtonStyle(
                         bgcolor=ft.Colors.RED_600,
@@ -1348,9 +1358,9 @@ def get_training_monitor_page_content():
             ],
             actions_alignment=ft.MainAxisAlignment.END,
         )
-        page.open(confirm_dialog)
+        page.show_dialog(confirm_dialog)
 
-    monitor_btn = ft.ElevatedButton(
+    monitor_btn = ft.Button(
         "Monitor",
         icon=ft.Icons.MONITOR_HEART,
         disabled=True,
@@ -1358,7 +1368,7 @@ def get_training_monitor_page_content():
     )
 
     tensorboard_delete_btn = ft.TextButton(
-        text="Delete",
+        content="Delete",
         icon=ft.Icons.DELETE,
         on_click=on_tensorboard_delete_click,
         disabled=True,
@@ -1392,12 +1402,12 @@ def get_training_monitor_page_content():
 
     header_row = ft.Container(
         content=ft.Row([
-            ft.TextButton(text="Name", on_click=on_name_click),
+            ft.TextButton(content="Name", on_click=on_name_click),
             ft.Container(expand=True),
-            ft.TextButton(text="Date", on_click=on_date_click),
+            ft.TextButton(content="Date", on_click=on_date_click),
         ], alignment=ft.MainAxisAlignment.START, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-        padding=ft.padding.symmetric(horizontal=8, vertical=6),
-        border=ft.border.only(bottom=ft.BorderSide(1, ft.Colors.with_opacity(0.15, ft.Colors.OUTLINE))),
+        padding=ft.Padding.symmetric(horizontal=8, vertical=6),
+        border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.with_opacity(0.15, ft.Colors.OUTLINE))),
     )
 
     # Add a refresh button (manual rescan)
@@ -1426,8 +1436,8 @@ def get_training_monitor_page_content():
             )
         ], spacing=0, expand=True),
         height=300,
-        margin=ft.margin.only(top=10),
-        border=ft.border.all(1, ft.Colors.OUTLINE),
+        margin=ft.Margin.only(top=10),
+        border=ft.Border.all(1, ft.Colors.OUTLINE),
         border_radius=8,
         padding=5,
     )
@@ -1477,7 +1487,7 @@ def get_training_monitor_page_content():
     # Create placeholder charts using Flet's LineChart
     # Initial data for Graph A
     initial_data_a = [(i, (i * 10) % 100) for i in range(10)]
-    test_chart_a = ft.LineChart(
+    test_chart_a = fc.LineChart(
         height=180,
         expand=True,
         min_y=0,
@@ -1485,43 +1495,42 @@ def get_training_monitor_page_content():
         min_x=0,
         max_x=10,
         # Left axis label
-        left_axis=ft.ChartAxis(
-            labels_size=9,
+        left_axis=fc.ChartAxis(
+            label_size=9,
             title=ft.Text("Loss", size=12, color=ft.Colors.WHITE),
             title_size=12,
         ),
         # Bottom axis label
-        bottom_axis=ft.ChartAxis(
-            labels_size=9,
-            labels_interval=1,
+        bottom_axis=fc.ChartAxis(
+            label_size=9,
             title=ft.Text("Epoch", size=12, color=ft.Colors.WHITE),
             title_size=12,
         ),
         # Grid lines
-        horizontal_grid_lines=ft.ChartGridLines(
+        horizontal_grid_lines=fc.ChartGridLines(
             color=ft.Colors.with_opacity(0.2, ft.Colors.GREY),
             interval=20,
         ),
-        vertical_grid_lines=ft.ChartGridLines(
+        vertical_grid_lines=fc.ChartGridLines(
             color=ft.Colors.with_opacity(0.2, ft.Colors.GREY),
             interval=2,
         ),
         # Tooltip
-        tooltip_bgcolor=ft.Colors.with_opacity(0.8, ft.Colors.BLUE_GREY_700),
+        tooltip=fc.LineChartTooltip(bgcolor=ft.Colors.with_opacity(0.8, ft.Colors.BLUE_GREY_700)),
         data_series=[
-            ft.LineChartData(
-                data_points=[ft.LineChartDataPoint(x, y) for x, y in initial_data_a],
+            fc.LineChartData(
+                points=[fc.LineChartDataPoint(x, y) for x, y in initial_data_a],
                 stroke_width=2,
                 color=ft.Colors.BLUE,
                 curved=True,
-                stroke_cap_round=True,
+                rounded_stroke_cap=True,
             )
         ]
     )
 
     # Initial data for Graph B
     initial_data_b = [(i, (i * 5) % 50) for i in range(10)]
-    test_chart_b = ft.LineChart(
+    test_chart_b = fc.LineChart(
         height=180,
         expand=True,
         min_y=0,
@@ -1529,36 +1538,35 @@ def get_training_monitor_page_content():
         min_x=0,
         max_x=10,
         # Left axis label
-        left_axis=ft.ChartAxis(
-            labels_size=9,
+        left_axis=fc.ChartAxis(
+            label_size=9,
             title=ft.Text("Loss", size=12, color=ft.Colors.WHITE),
             title_size=12,
         ),
         # Bottom axis label
-        bottom_axis=ft.ChartAxis(
-            labels_size=9,
-            labels_interval=1,
+        bottom_axis=fc.ChartAxis(
+            label_size=9,
             title=ft.Text("Step", size=12, color=ft.Colors.WHITE),
             title_size=12,
         ),
         # Grid lines
-        horizontal_grid_lines=ft.ChartGridLines(
+        horizontal_grid_lines=fc.ChartGridLines(
             color=ft.Colors.with_opacity(0.2, ft.Colors.GREY),
             interval=10,
         ),
-        vertical_grid_lines=ft.ChartGridLines(
+        vertical_grid_lines=fc.ChartGridLines(
             color=ft.Colors.with_opacity(0.2, ft.Colors.GREY),
             interval=2,
         ),
         # Tooltip
-        tooltip_bgcolor=ft.Colors.with_opacity(0.8, ft.Colors.BLUE_GREY_700),
+        tooltip=fc.LineChartTooltip(bgcolor=ft.Colors.with_opacity(0.8, ft.Colors.BLUE_GREY_700)),
         data_series=[
-            ft.LineChartData(
-                data_points=[ft.LineChartDataPoint(x, y) for x, y in initial_data_b],
+            fc.LineChartData(
+                points=[fc.LineChartDataPoint(x, y) for x, y in initial_data_b],
                 stroke_width=2,
                 color=ft.Colors.GREEN,
                 curved=True,
-                stroke_cap_round=True,
+                rounded_stroke_cap=True,
             )
         ]
     )
@@ -1566,7 +1574,7 @@ def get_training_monitor_page_content():
     # Graph containers (without titles)
     graph_a_container = ft.Container(
         content=test_chart_a,
-        padding=ft.padding.only(left=10, right=10, top=10, bottom=20),
+        padding=ft.Padding.only(left=10, right=10, top=10, bottom=20),
         bgcolor=ft.Colors.with_opacity(0.02, ft.Colors.BLUE_GREY_50),
         border_radius=6,
         expand=True,
@@ -1575,7 +1583,7 @@ def get_training_monitor_page_content():
 
     graph_b_container = ft.Container(
         content=test_chart_b,
-        padding=ft.padding.only(left=10, right=10, top=10, bottom=50),
+        padding=ft.Padding.only(left=10, right=10, top=10, bottom=50),
         bgcolor=ft.Colors.with_opacity(0.02, ft.Colors.BLUE_GREY_50),
         border_radius=6,
         expand=True,
@@ -1621,7 +1629,7 @@ def get_training_monitor_page_content():
         padding=10,
         bgcolor=ft.Colors.with_opacity(0.02, ft.Colors.BLUE_GREY_50),
         border_radius=6,
-        margin=ft.margin.only(top=5),
+        margin=ft.Margin.only(top=5),
     )
 
     # Test column content
@@ -1650,7 +1658,7 @@ def get_training_monitor_page_content():
     training_cmd_container = ft.Container(
         content=training_cmd_text,
         visible=False,
-        margin=ft.margin.only(top=8),
+        margin=ft.Margin.only(top=8),
         bgcolor="#0f0f0f",
         padding=10,
         border_radius=6,
@@ -1661,7 +1669,7 @@ def get_training_monitor_page_content():
     # Animated wrapper to allow smooth padding/size transitions when prepending
     training_console_anim = ft.Container(
         content=training_console_text,
-        padding=ft.padding.only(top=0),
+        padding=ft.Padding.only(top=0),
         # Ease-in-out for balanced acceleration/deceleration
         animate=ft.Animation(700, ft.AnimationCurve.EASE_IN_OUT),
     )
@@ -1678,7 +1686,7 @@ def get_training_monitor_page_content():
     training_console_container = ft.Container(
         content=training_console_list,
         visible=False,
-        margin=ft.margin.only(top=8, bottom=60),
+        margin=ft.Margin.only(top=8, bottom=60),
         bgcolor="#0f0f0f",
         padding=10,
         border_radius=6,
@@ -1692,14 +1700,14 @@ def get_training_monitor_page_content():
                 # Training Console header with Clean button
                 ft.Row([
                     ft.Text("Training Console", size=16, weight=ft.FontWeight.BOLD, expand=True),
-                    ft.ElevatedButton(
+                    ft.Button(
                         "Clean",
                         icon=ft.Icons.CLEANING_SERVICES,
                         on_click=lambda e: console_ref["clean_console_manually"](),
                         style=ft.ButtonStyle(
                             bgcolor=ft.Colors.BLUE_GREY_700,
                             color=ft.Colors.WHITE,
-                            padding=ft.padding.symmetric(horizontal=12, vertical=8)
+                            padding=ft.Padding.symmetric(horizontal=12, vertical=8)
                         ),
                         tooltip="Clear all console content"
                     )
@@ -1719,7 +1727,7 @@ def get_training_monitor_page_content():
                 test_col,
             ], spacing=10, expand=True),
         ], spacing=10, expand=True),
-        padding=ft.padding.all(5),
+        padding=ft.Padding.all(5),
         expand=True,
     )
 

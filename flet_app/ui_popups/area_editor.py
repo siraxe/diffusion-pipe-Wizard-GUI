@@ -87,7 +87,7 @@ def apply_crop_from_overlay(
         ``True`` if the crop succeeded and the media was replaced.
     """
     if not overlay_control or not overlay_visible:
-        page.snack_bar = ft.SnackBar(ft.Text("Open Area Editor first."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text("Open Area Editor first.")))
         page.update()
         return False
 
@@ -97,7 +97,7 @@ def apply_crop_from_overlay(
     h = int(overlay_control.height or 0)
 
     if w <= 0 or h <= 0:
-        page.snack_bar = ft.SnackBar(ft.Text("Invalid overlay dimensions."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text("Invalid overlay dimensions.")))
         page.update()
         return False
 
@@ -113,7 +113,7 @@ def apply_crop_from_overlay(
     if is_image_path(media_path):
         md = get_image_metadata(media_path)
         if not md:
-            page.snack_bar = ft.SnackBar(ft.Text("Image metadata unavailable."), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text("Image metadata unavailable.")))
             page.update()
             return False
         eff_w, eff_h, _, _ = calculate_contained_image_dimensions(
@@ -135,7 +135,7 @@ def apply_crop_from_overlay(
     else:
         md = get_video_metadata(media_path)
         if not md:
-            page.snack_bar = ft.SnackBar(ft.Text("Video metadata unavailable."), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text("Video metadata unavailable.")))
             page.update()
             return False
         success, msg, temp_out = crop_video_from_overlay(
@@ -157,19 +157,19 @@ def apply_crop_from_overlay(
     if success and temp_out and os.path.exists(temp_out):
         try:
             os.replace(temp_out, media_path)
-            page.snack_bar = ft.SnackBar(ft.Text(msg or "Cropped from area."), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text(msg or "Cropped from area.")))
             page.update()
             # Caller should call `refresh()` to reload the viewer
             result = True
         except Exception as exc:
-            page.snack_bar = ft.SnackBar(ft.Text(f"Error finalising crop: {exc}"), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text(f"Error finalising crop: {exc}")))
             if os.path.exists(temp_out):
                 try:
                     os.remove(temp_out)
                 except Exception:
                     pass
     else:
-        page.snack_bar = ft.SnackBar(ft.Text(msg or "Crop failed."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(msg or "Crop failed.")))
 
     page.update()
     return result
@@ -202,7 +202,7 @@ def apply_clean_from_overlay(
         ``True`` if the clean was initiated successfully.
     """
     if not overlay_control or not overlay_visible:
-        page.snack_bar = ft.SnackBar(ft.Text("Open Area Editor first."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text("Open Area Editor first.")))
         page.update()
         return False
 
@@ -212,7 +212,7 @@ def apply_clean_from_overlay(
     h = int(overlay_control.height or 0)
 
     if w <= 0 or h <= 0:
-        page.snack_bar = ft.SnackBar(ft.Text("Invalid overlay dimensions."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text("Invalid overlay dimensions.")))
         page.update()
         return False
 
@@ -260,7 +260,7 @@ def create_mask_from_overlay(
         ``True`` if the mask was created successfully.
     """
     if not overlay_control or not overlay_visible:
-        page.snack_bar = ft.SnackBar(ft.Text("Open Area Editor first."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text("Open Area Editor first.")))
         page.update()
         return False
 
@@ -270,7 +270,7 @@ def create_mask_from_overlay(
     h = int(overlay_control.height or 0)
 
     if w <= 0 or h <= 0:
-        page.snack_bar = ft.SnackBar(ft.Text("Invalid overlay dimensions."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text("Invalid overlay dimensions.")))
         page.update()
         return False
 
@@ -278,7 +278,7 @@ def create_mask_from_overlay(
     try:
         from PIL import Image
     except ImportError:
-        page.snack_bar = ft.SnackBar(ft.Text("PIL not available."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text("PIL not available.")))
         page.update()
         return False
 
@@ -291,7 +291,7 @@ def create_mask_from_overlay(
     if is_image_path(media_path):
         md = get_image_metadata(media_path)
         if not md:
-            page.snack_bar = ft.SnackBar(ft.Text("Image metadata unavailable."), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text("Image metadata unavailable.")))
             page.update()
             return False
         eff_w, eff_h, _, _ = calculate_contained_image_dimensions(
@@ -302,7 +302,7 @@ def create_mask_from_overlay(
     else:
         md = get_video_metadata(media_path)
         if not md:
-            page.snack_bar = ft.SnackBar(ft.Text("Video metadata unavailable."), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text("Video metadata unavailable.")))
             page.update()
             return False
         # For video, calculate actual displayed dimensions (accounting for aspect ratio)
@@ -406,11 +406,11 @@ def create_mask_from_overlay(
                 (numpy.array(existing, dtype=numpy.float32) + numpy.array(mask, dtype=numpy.float32)).clip(0, 255).astype(numpy.uint8)
             )
         mask.save(mask_path)
-        page.snack_bar = ft.SnackBar(ft.Text(f"Mask saved: {mask_path}"), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(f"Mask saved: {mask_path}")))
         page.update()
         return True
     except Exception as exc:
-        page.snack_bar = ft.SnackBar(ft.Text(f"Error saving mask: {exc}"), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(f"Error saving mask: {exc}")))
         page.update()
         return False
 

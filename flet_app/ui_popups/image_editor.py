@@ -47,20 +47,20 @@ def _generic_image_operation_ui_update(
     operation_message: str = "Image operation successful."
     ):
     if page:
-        page.snack_bar = ft.SnackBar(ft.Text(operation_message), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(operation_message)))
         if on_caption_updated_callback:
             on_caption_updated_callback(processed_image_path)
         page.update()
 
 def handle_crop_image_click(page: ft.Page, width_field: Optional[ft.TextField], height_field: Optional[ft.TextField], current_image_path: str, image_list: Optional[List[str]] = None, on_caption_updated_callback: Optional[Callable] = None, should_update_ui: bool = True): 
     if not width_field or not width_field.value or not height_field or not height_field.value : 
-        if page and should_update_ui: page.snack_bar = ft.SnackBar(ft.Text("Width and Height must be specified."), open=True); page.update()
+        if page and should_update_ui: page.show_dialog(ft.SnackBar(ft.Text("Width and Height must be specified."))); page.update()
         return
     try:
         target_width = int(width_field.value)
         target_height = int(height_field.value)
     except ValueError:
-        if page and should_update_ui: page.snack_bar = ft.SnackBar(ft.Text("Invalid Width or Height value."), open=True); page.update()
+        if page and should_update_ui: page.show_dialog(ft.SnackBar(ft.Text("Invalid Width or Height value."))); page.update()
         return
 
     success, msg, temp_output_path = ipu.crop_image_to_dimensions(current_image_path, target_width, target_height)
@@ -72,15 +72,15 @@ def handle_crop_image_click(page: ft.Page, width_field: Optional[ft.TextField], 
                  _generic_image_operation_ui_update(page, current_image_path, image_list, on_caption_updated_callback, msg)
             else: 
                 # Removed ipu.update_image_info_json as per user request
-                if page: page.snack_bar = ft.SnackBar(ft.Text(f"{os.path.basename(current_image_path)}: {msg}" if msg else f"{os.path.basename(current_image_path)} cropped (batch)."), duration=2000, open=True)
+                if page: page.show_dialog(ft.SnackBar(ft.Text(f"{os.path.basename(current_image_path)}: {msg}" if msg else f"{os.path.basename(current_image_path)} cropped (batch)."), duration=2000))
         except Exception as e:
             final_msg = f"Error moving cropped file for {os.path.basename(current_image_path)}: {e}"
-            if page and should_update_ui: page.snack_bar = ft.SnackBar(ft.Text(final_msg), open=True)
+            if page and should_update_ui: page.show_dialog(ft.SnackBar(ft.Text(final_msg)))
             print(final_msg)
             if os.path.exists(temp_output_path): os.remove(temp_output_path)
     else:
         final_msg = msg if msg else f"Failed to crop {os.path.basename(current_image_path)}."
-        if page and should_update_ui: page.snack_bar = ft.SnackBar(ft.Text(final_msg), open=True)
+        if page and should_update_ui: page.show_dialog(ft.SnackBar(ft.Text(final_msg)))
         print(final_msg)
 
     if page and not should_update_ui: 
@@ -95,11 +95,11 @@ def handle_crop_all_images(
     on_caption_updated_callback: Optional[Callable]
 ): 
     if not image_list:
-        if page: page.snack_bar = ft.SnackBar(ft.Text("No images in the list to crop."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("No images in the list to crop."))); page.update()
         return
     
     if not width_field or not width_field.value or not height_field or not height_field.value:
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Width and Height must be specified for batch crop."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Width and Height must be specified for batch crop."))); page.update()
         return
 
     processed_count = 0
@@ -123,7 +123,7 @@ def handle_crop_all_images(
 
     if page:
         # Display a summary snackbar
-        page.snack_bar = ft.SnackBar(ft.Text(f"Batch crop attempt finished for {processed_count} images. Review individual messages."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(f"Batch crop attempt finished for {processed_count} images. Review individual messages.")))
         
         # Call general callback and update page only if dialog wasn't specifically refreshed for the current image
         if on_caption_updated_callback and not dialog_refreshed_for_current_image:
@@ -134,7 +134,7 @@ def handle_crop_all_images(
 
 def handle_flip_image(page: ft.Page, current_image_path: str, image_list: Optional[List[str]] = None, on_caption_updated_callback: Optional[Callable] = None):
     if not current_image_path or not os.path.exists(current_image_path):
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Error: Invalid image path for flipping."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Error: Invalid image path for flipping."))); page.update()
         return
 
     try:
@@ -146,12 +146,12 @@ def handle_flip_image(page: ft.Page, current_image_path: str, image_list: Option
         _generic_image_operation_ui_update(page, current_image_path, image_list, on_caption_updated_callback, "Image flipped successfully.")
     except Exception as e:
         msg = f"Error flipping image: {e}"
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
         print(msg)
 
 def handle_rotate_image(page: ft.Page, current_image_path: str, image_list: Optional[List[str]] = None, on_caption_updated_callback: Optional[Callable] = None, degrees: int = 90):
     if not current_image_path or not os.path.exists(current_image_path):
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Error: Invalid image path for rotation."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Error: Invalid image path for rotation."))); page.update()
         return
 
     try:
@@ -163,5 +163,5 @@ def handle_rotate_image(page: ft.Page, current_image_path: str, image_list: Opti
         _generic_image_operation_ui_update(page, current_image_path, image_list, on_caption_updated_callback, f"Image rotated by {degrees} degrees successfully.")
     except Exception as e:
         msg = f"Error rotating image: {e}"
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
         print(msg)

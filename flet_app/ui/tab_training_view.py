@@ -832,14 +832,14 @@ def build_navigation_rail(on_nav_change):
     """
     config_dest_content = ft.Container(
         content=ft.Text("Config", size=10),
-        padding=ft.padding.symmetric(vertical=0, horizontal=0),
-        alignment=ft.alignment.center,
+        padding=ft.Padding.symmetric(vertical=0, horizontal=0),
+        alignment=ft.Alignment.CENTER,
         expand=True
     )
     monitor_dest_content = ft.Container(
         content=ft.Text("Monitor", size=10),
-        padding=ft.padding.symmetric(vertical=0, horizontal=0),
-        alignment=ft.alignment.center,
+        padding=ft.Padding.symmetric(vertical=0, horizontal=0),
+        alignment=ft.Alignment.CENTER,
         expand=True
     )
     return ft.NavigationRail(
@@ -899,7 +899,7 @@ def build_bottom_app_bar(on_start_click, multi_gpu_checkbox, trust_cache_checkbo
         visible=False,
     )
 
-    start_btn = ft.ElevatedButton(
+    start_btn = ft.Button(
         "Start",
         on_click=on_start_click,
         style=ft.ButtonStyle(
@@ -937,9 +937,9 @@ def build_bottom_app_bar(on_start_click, multi_gpu_checkbox, trust_cache_checkbo
                         ),
                         last_strength_field,
                     ], spacing=15, alignment=ft.MainAxisAlignment.START),
-                    alignment=ft.alignment.center_left,
+                    alignment=ft.Alignment.CENTER_LEFT,
                     expand=True,
-                    padding=ft.padding.only(left=20) # Add some padding
+                    padding=ft.Padding.only(left=20) # Add some padding
                 ),
                 # Right side: Last Config checkbox then output_dir field then Start button
                 ft.Container(
@@ -949,8 +949,8 @@ def build_bottom_app_bar(on_start_click, multi_gpu_checkbox, trust_cache_checkbo
                         output_dir_field,
                         start_btn,
                     ], alignment=ft.MainAxisAlignment.END, spacing=12),
-                    alignment=ft.alignment.center_right,
-                    padding=ft.padding.only(right=20),
+                    alignment=ft.Alignment.CENTER_RIGHT,
+                    padding=ft.Padding.only(right=20),
                 ),
             ],
             expand=True,
@@ -972,7 +972,7 @@ def build_main_container(main_content_row, bottom_app_bar):
     Wraps the main content and bottom bar in a Stack for sticky footer.
     """
     return ft.Container(
-        padding=ft.padding.only(top=0, bottom=0),
+        padding=ft.Padding.only(top=0, bottom=0),
         content=ft.Stack(
             [
                 ft.Container(main_content_row, expand=True),
@@ -981,7 +981,7 @@ def build_main_container(main_content_row, bottom_app_bar):
                     left=0,
                     right=0,
                     bottom=0,
-                    alignment=ft.alignment.bottom_center
+                    alignment=ft.Alignment.BOTTOM_CENTER
                 ),
             ],
             expand=True,
@@ -997,7 +997,7 @@ def get_training_tab_content(page: ft.Page):
     """
     Entry point for building the Training tab content. Sets up navigation, content, and event handlers.
     """
-    page.snack_bar = ft.SnackBar(content=ft.Text("Training tab loaded! (debug)"), open=True)
+    page.show_dialog(ft.SnackBar(content=ft.Text("Training tab loaded! (debug)")))
     page.update()
 
     # Initialize config and monitor page content
@@ -1008,8 +1008,8 @@ def get_training_tab_content(page: ft.Page):
     content_area = ft.Container(
         content=config_page_content,
         expand=True,
-        alignment=ft.alignment.top_left,
-        padding=ft.padding.all(0)
+        alignment=ft.Alignment.TOP_LEFT,
+        padding=ft.Padding.all(0)
     )
 
     def on_nav_change(e):
@@ -1113,7 +1113,7 @@ def get_training_tab_content(page: ft.Page):
             if training_tab_container is None:
                 msg = "Error: training_tab_container not passed to handle_training_output."
                 if page is not None:
-                    page.snack_bar = ft.SnackBar(content=ft.Text(msg), open=True)
+                    page.show_dialog(ft.SnackBar(content=ft.Text(msg)))
                     page.update()
                 return
 
@@ -1293,11 +1293,11 @@ def get_training_tab_content(page: ft.Page):
                                                 except Exception:
                                                     pass
                                                 top_pad = min(72, max(12, lines_added * 12))
-                                                anim_wrap.padding = ft.padding.only(top=top_pad)
+                                                anim_wrap.padding = ft.Padding.only(top=top_pad)
                                                 anim_wrap.update()
                                                 # small delay to allow implicit animate to kick in
                                                 await _a.sleep(0.016)
-                                                anim_wrap.padding = ft.padding.only(top=0)
+                                                anim_wrap.padding = ft.Padding.only(top=0)
                                                 anim_wrap.update()
                                         except Exception:
                                             pass
@@ -1366,14 +1366,14 @@ def get_training_tab_content(page: ft.Page):
 
             msg = f"Saved config to {out_path}\nCmd: {cmd_str}\nTraining started."
             if page is not None:
-                page.snack_bar = ft.SnackBar(content=ft.Text(msg), open=True)
+                page.show_dialog(ft.SnackBar(content=ft.Text(msg)))
                 page.update()
         except Exception as e:
             msg = f"Error: {e}"
             print(f"ERROR in handle_training_output: {e}")
             traceback.print_exc()
             if page is not None:
-                page.snack_bar = ft.SnackBar(content=ft.Text(msg), open=True)
+                page.show_dialog(ft.SnackBar(content=ft.Text(msg)))
                 page.update()
 
     async def handle_start_click(e, training_tab_container_arg):
@@ -1405,10 +1405,10 @@ def get_training_tab_content(page: ft.Page):
                 except Exception as ex:
                     traceback.print_exc()
                     if e.page:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             content=ft.Text(f"Error starting training: {ex}"),
                             open=True
-                        )
+                        ))
                         e.page.update()
 
             if not dataset_selected:
@@ -1426,10 +1426,10 @@ def get_training_tab_content(page: ft.Page):
             print(error_msg)
             traceback.print_exc()
             if e and e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     content=ft.Text(error_msg),
                     open=True
-                )
+                ))
                 e.page.update()
 
     # Create a wrapper function that can be called synchronously

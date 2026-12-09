@@ -20,6 +20,12 @@ import json
 # Flet imports
 import flet as ft
 
+from flet_app import compat  # noqa: F401  (0.28->1.x shims; patch before UI build)
+
+# The light desktop client ships without the flet_video extension, so video
+# controls would render as unknown controls. Use the full client.
+os.environ.setdefault("FLET_DESKTOP_FLAVOR", "full")
+
 # Local imports - UI components
 from flet_app.ui.flet_hotkeys import global_hotkey_handler
 from flet_app.ui.tab_training_view import get_training_tab_content
@@ -85,21 +91,28 @@ def build_main_tabs(page):
         selected_index=0,
         animation_duration=100,
         on_change=on_main_tab_change,
-        tabs=[
-            ft.Tab(
-                text="Training",
-                content=training_tab_container
-            ),
-            ft.Tab(
-                text="Datasets",
-                content=dataset_tab_content
-            ),
-            ft.Tab(
-                text="Models",
-                content=get_models_tab_content(page)
-            ),
-        ],
+        length=3,
         expand=True,
+        content=ft.Column(
+            expand=True,
+            controls=[
+                ft.TabBar(
+                    tabs=[
+                        ft.Tab(label="Training"),
+                        ft.Tab(label="Datasets"),
+                        ft.Tab(label="Models"),
+                    ]
+                ),
+                ft.TabBarView(
+                    expand=True,
+                    controls=[
+                        training_tab_container,
+                        dataset_tab_content,
+                        get_models_tab_content(page),
+                    ]
+                ),
+            ]
+        ),
     )
     
     # Create a container with the tabs and sort controls
@@ -168,7 +181,8 @@ def main(page: ft.Page):
     # Window setup
     page.title = "DPipe GUI Wizard"
     page.padding = 0
-    page.window.center()
+    if globals().get("_DESKTOP"):
+        page.run_task(page.window.center)
     page.window.height = 950
     page.window.width = 900
 
@@ -202,7 +216,7 @@ def main(page: ft.Page):
     # Window event handler - terminate training processes on window close
     def on_window_event(e):
         """Handle window events - terminate training processes when window is closing."""
-        if e.data == "close":
+        if e.type == ft.WindowEventType.CLOSE:
             # Terminate any running training processes
             try:
                 # Try to get training_proc from training_tab_container
@@ -216,12 +230,13 @@ def main(page: ft.Page):
                 if training_proc is None:
                     # Find main_container by looking for start_btn
                     main_tabs = page.controls[1] if len(page.controls) > 1 else None
-                    if main_tabs:
-                        # The Stack contains main_tabs
-                        tabs_control = main_tabs.controls[0] if hasattr(main_tabs, 'controls') else None
-                        if tabs_control and hasattr(tabs_control, 'tabs'):
-                            # Get the first tab (Training)
-                            training_tab = tabs_control.tabs[0].content if tabs_control.tabs else None
+                    if main_tabs and main_tabs.controls:
+                        # Stack[0] is the ft.Tabs; its content Column = [TabBar, TabBarView]
+                        tabs_control = main_tabs.controls[0]
+                        tabs_content = getattr(tabs_control, "content", None)
+                        if tabs_content and len(tabs_content.controls) > 1:
+                            # TabBarView.controls[0] is the Training tab body
+                            training_tab = tabs_content.controls[1].controls[0]
                             if training_tab and hasattr(training_tab, 'training_proc'):
                                 training_proc = training_tab.training_proc
 
@@ -266,7 +281,7 @@ def main(page: ft.Page):
             except Exception as e:
                 print(f"Error terminating training process on window close: {e}")
 
-    page.on_window_event = on_window_event
+    page.window.on_event = on_window_event
     page.update()
 
 if __name__ == "__main__":
@@ -277,13 +292,16 @@ if __name__ == "__main__":
                         help="Host to bind to (default: 0.0.0.0, or HOST env var)")
     parser.add_argument("--open-browser", action="store_true",
                         help="Open in web browser instead of desktop app")
+    parser.add_argument("--desktop", action="store_true",
+                        help="Open as desktop window (web server is the default)")
     args = parser.parse_args()
 
     host = args.host
     port = args.port
     open_browser = args.open_browser or os.getenv("OPEN_BROWSER", "0") == "1"
 
-    view = ft.AppView.WEB_BROWSER if open_browser else None
+    view = ft.AppView.FLET_APP if args.desktop and not open_browser else ft.AppView.WEB_BROWSER
+    _DESKTOP = view == ft.AppView.FLET_APP
 
     # Make the workspace_dir path absolute to avoid CWD issues
     try:
@@ -332,5 +350,5 @@ if __name__ == "__main__":
     upload_path = Path(__file__).parent.parent / "workspace" / "datasets"
     upload_path.mkdir(parents=True, exist_ok=True)
     
-    ft.app(target=app_wrapper, host=host, port=port, view=view, assets_dir=workspace_path, upload_dir=str(upload_path))
+    ft.run(main=app_wrapper, host=host, port=port, view=view, assets_dir=workspace_path, upload_dir=str(upload_path))
 

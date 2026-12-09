@@ -119,9 +119,7 @@ def open_settings_dialog(page: ft.Page):
             ],
             actions_alignment=ft.MainAxisAlignment.END,
         )
-        page.dialog = legacy_dialog
-        legacy_dialog.open = True
-        page.update()
+        page.show_dialog(legacy_dialog)
 
 # Helper for the fallback legacy dialog
 def close_legacy_dialog(page: ft.Page, dialog_instance: ft.AlertDialog):

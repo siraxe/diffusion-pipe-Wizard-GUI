@@ -154,7 +154,7 @@ def build_preprocess_command(
 async def run_dataset_script_command(
     command_str: str,
     page_ref: ft.Page,
-    button_ref: ft.ElevatedButton,
+    button_ref: ft.Button,
     progress_bar_ref: ft.ProgressBar,
     output_field_ref: ft.TextField,
     original_button_text: str,
@@ -278,18 +278,18 @@ async def run_dataset_script_command(
 
         if rc == 0:
             success_message = f"Script successful: {output_field_ref.value.splitlines()[-1] if output_field_ref.value else 'No output'}..."
-            page_ref.snack_bar = ft.SnackBar(content=ft.Text(success_message), open=True)
+            page_ref.show_dialog(ft.SnackBar(content=ft.Text(success_message)))
             if on_success_callback:
                 on_success_callback()
         else:
             err_msg = f"Script failed with exit code {rc}\nLast output:\n{output_field_ref.value.splitlines()[-50:] if output_field_ref.value else 'N/A'}" # Show last 50 lines of error
             append_output(err_msg)
-            page_ref.snack_bar = ft.SnackBar(content=ft.Text(f"Script failed (code {rc}). Check output field for details."), open=True)
+            page_ref.show_dialog(ft.SnackBar(content=ft.Text(f"Script failed (code {rc}). Check output field for details.")))
 
     except Exception as e:
         error_trace = f"Cmd failed: {e}\n"
         append_output(error_trace)
-        page_ref.snack_bar = ft.SnackBar(content=ft.Text(f"Command execution failed: {e}"), open=True)
+        page_ref.show_dialog(ft.SnackBar(content=ft.Text(f"Command execution failed: {e}")))
 
     finally:
         current_caption_process["proc"] = None
@@ -324,13 +324,13 @@ async def on_change_fps_click(e: ft.ControlEvent, selected_dataset_ref, DATASETS
     current_dataset_name = selected_dataset_ref.get("value")
     if not current_dataset_name:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: No dataset selected."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: No dataset selected.")))
             e.page.update()
         return
 
     if not change_fps_textfield_ref_obj.current or not change_fps_textfield_ref_obj.current.value:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: FPS textfield not available or empty."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: FPS textfield not available or empty.")))
             e.page.update()
         return
         
@@ -341,7 +341,7 @@ async def on_change_fps_click(e: ft.ControlEvent, selected_dataset_ref, DATASETS
             raise ValueError("FPS must be positive")
     except ValueError:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Error: Invalid FPS value '{target_fps_str}'. Must be a positive number."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Error: Invalid FPS value '{target_fps_str}'. Must be a positive number.")))
             e.page.update()
         return
 
@@ -349,7 +349,7 @@ async def on_change_fps_click(e: ft.ControlEvent, selected_dataset_ref, DATASETS
     dataset_folder_path = os.path.abspath(os.path.join(base_dir, current_dataset_name))
     if not os.path.isdir(dataset_folder_path):
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Error: Dataset folder not found: {dataset_folder_path}"), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Error: Dataset folder not found: {dataset_folder_path}")))
             e.page.update()
         return
 
@@ -390,18 +390,18 @@ async def on_change_fps_click(e: ft.ControlEvent, selected_dataset_ref, DATASETS
         # Ensure selected files are video files to prevent processing non-video files
         video_files_to_process = sorted([f for f in selected_files_from_thumbnails if f in all_video_files_in_dataset])
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Processing {len(video_files_to_process)} selected videos in {current_dataset_name} to {target_fps_float} FPS..."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Processing {len(video_files_to_process)} selected videos in {current_dataset_name} to {target_fps_float} FPS...")))
             e.page.update()
     else:
         print("[DEBUG] No videos selected, processing all videos in dataset.")
         video_files_to_process = sorted(all_video_files_in_dataset)
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Processing all videos in {current_dataset_name} to {target_fps_float} FPS..."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Processing all videos in {current_dataset_name} to {target_fps_float} FPS...")))
             e.page.update()
 
     if not video_files_to_process:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("No video files found to process."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("No video files found to process.")))
             e.page.update()
         return
 
@@ -545,7 +545,7 @@ async def on_change_fps_click(e: ft.ControlEvent, selected_dataset_ref, DATASETS
     
     summary_message = f"FPS change complete. Processed: {processed_files}, Skipped: {skipped_files}, Failed: {failed_files}."
     if e.page:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text(summary_message), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text(summary_message)))
         e.page.update()
 
     if processed_files > 0 and thumbnails_grid_ref_obj.current and e.page:
@@ -561,20 +561,20 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
     
     if not current_dataset_name:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: No dataset selected for renaming."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: No dataset selected for renaming.")))
             e.page.update()
         return
     
     if not rename_textfield_obj or not rename_textfield_obj.value:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: Rename textfield not available or empty."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: Rename textfield not available or empty.")))
             e.page.update()
         return
 
     base_name = rename_textfield_obj.value.strip()
     if not base_name:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: Enter a base name in the rename field."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: Enter a base name in the rename field.")))
             e.page.update()
         return
 
@@ -604,7 +604,7 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
         error_msg = f"Error: Source directory not found: {source_dir}"
         print(f"[ERROR] {error_msg}")
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(error_msg), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(error_msg)))
             e.page.update()
         return
     
@@ -622,7 +622,7 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
         error_msg = f"Error reading files from {source_dir}: {str(ex)}"
         print(f"[ERROR] {error_msg}")
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(error_msg), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(error_msg)))
             e.page.update()
         return
     
@@ -630,7 +630,7 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
         error_msg = f"No {file_type} files found in {source_dir}"
         print(f"[ERROR] {error_msg}")
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(error_msg), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(error_msg)))
             e.page.update()
         return
     
@@ -646,10 +646,10 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
 
     if not files_to_rename:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 content=ft.Text(f"No {file_type} files found to rename in '{clean_current_name}'."), 
                 open=True
-            )
+            ))
             e.page.update()
         return
 
@@ -665,7 +665,7 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
     # Check for duplicate new names (within the batch being renamed)
     if len(set(new_names)) != len(new_names):
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Naming collision detected. Aborting."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Naming collision detected. Aborting.")))
             e.page.update()
         return
 
@@ -735,7 +735,7 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
                 error_msg = f"Failed to rename conflicting file {conflict_name}: {ex}"
                 print(f"[ERROR] {error_msg}")
                 if e.page:
-                    e.page.snack_bar = ft.SnackBar(content=ft.Text(error_msg), open=True)
+                    e.page.show_dialog(ft.SnackBar(content=ft.Text(error_msg)))
                     e.page.update()
                 return
 
@@ -791,7 +791,7 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
             error_msg = f"Failed to rename {old_name} to {new_name}: {ex}"
             print(f"[ERROR] {error_msg}")
             if e.page:
-                e.page.snack_bar = ft.SnackBar(content=ft.Text(error_msg), open=True)
+                e.page.show_dialog(ft.SnackBar(content=ft.Text(error_msg)))
                 e.page.update()
             # Decide whether to stop or continue. Stopping is safer to avoid partial renames.
             return # Stop if any rename fails
@@ -922,7 +922,7 @@ async def on_rename_files_click(e: ft.ControlEvent, selected_dataset_ref, DATASE
     # Success feedback and UI update
     if renaming_successful:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Renamed {len(files_to_rename)} files successfully."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Renamed {len(files_to_rename)} files successfully.")))
             if update_thumbnails_func:
                 if asyncio.iscoroutinefunction(update_thumbnails_func):
                     await update_thumbnails_func(page_ctx=e.page, grid_control=thumbnails_grid_ref_obj.current, force_refresh=False)  # Just reload, don't regenerate
@@ -941,10 +941,10 @@ async def on_bucket_or_model_change(e: ft.ControlEvent, selected_dataset_ref, bu
     parsed_bucket_list = parse_bucket_string_to_list(bucket_str_val)
     if parsed_bucket_list is None:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 content=ft.Text(f"Invalid Bucket Size format: '{bucket_str_val}'. Using default."),
                 open=True
-            )
+            ))
             e.page.update()
         bucket_str_val = settings.DEFAULT_BUCKET_SIZE_STR # Use default if invalid
 
@@ -956,15 +956,15 @@ async def on_bucket_or_model_change(e: ft.ControlEvent, selected_dataset_ref, bu
     success = save_dataset_config(current_dataset_name, bucket_str_val, model_val, trigger_word_textfield_obj.value)
     if e.page:
         if success:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 content=ft.Text(f"Config saved for {current_dataset_name}."),
                 open=True
-            )
+            ))
         else:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 content=ft.Text(f"Error saving config for {current_dataset_name}"),
                 open=True
-            )
+            ))
         e.page.update()
 
 
@@ -1015,8 +1015,8 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
                                      custom_model_path_textfield: ft.TextField,
                                      cap_command_textfield: ft.TextField,
                                      max_tokens_textfield: ft.TextField,
-                                     dataset_add_captions_button_control: ft.ElevatedButton,
-                                     dataset_delete_captions_button_control: ft.ElevatedButton,
+                                     dataset_add_captions_button_control: ft.Button,
+                                     dataset_delete_captions_button_control: ft.Button,
                                      thumbnails_grid_control: ft.GridView,
                                      selected_dataset_ref,
                                      DATASETS_TYPE_ref,
@@ -1063,7 +1063,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
     try:
         # Surface immediate feedback
         if e.page:
-            e.page.snack_bar = ft.SnackBar(ft.Text(f"Starting captioning with: {selected_model}"), open=True)
+            e.page.show_dialog(ft.SnackBar(ft.Text(f"Starting captioning with: {selected_model}")))
             e.page.update()
     except Exception:
         pass
@@ -1071,7 +1071,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
 
     if not current_dataset_name:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: No dataset selected."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: No dataset selected.")))
             e.page.update()
         return
 
@@ -1097,11 +1097,11 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
     
     if selected_filenames:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Captioning {len(selected_filenames)} selected videos..."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Captioning {len(selected_filenames)} selected videos...")))
             e.page.update()
     else:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Captioning all videos in the dataset..."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Captioning all videos in the dataset...")))
             e.page.update()
 
     # Detect modification-style captioning strategy
@@ -1126,7 +1126,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
             except Exception:
                 pass
             if e.page:
-                e.page.snack_bar = ft.SnackBar(content=ft.Text("No existing captions found to modify."), open=True)
+                e.page.show_dialog(ft.SnackBar(content=ft.Text("No existing captions found to modify.")))
                 e.page.update()
             return
 
@@ -1233,60 +1233,60 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
         llava_local_dir = os.path.join("models", "_misc", "LLaVA-NeXT-Video-7B-hf")
         if not os.path.isdir(llava_local_dir):
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     content=ft.Text("LLaVA model not found at models/_misc/LLaVA-NeXT-Video-7B-hf. Use Models tab → Curated → Get to download."),
                     open=True,
-                )
+                ))
                 e.page.update()
             return
     elif (selected_model or "").lower() in ("qwen3_vl_8b", "qwen3_vl_8b_hf"):
         qwen_dir_std = os.path.join("models", "_misc", "Qwen3-VL-8B-Instruct")
         if not os.path.isdir(qwen_dir_std):
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     content=ft.Text("Qwen3-VL-8B-Instruct not found at models/_misc/Qwen3-VL-8B-Instruct. Use Models tab → Curated → Get to download."),
                     open=True,
-                )
+                ))
                 e.page.update()
             return
     elif (selected_model or "").lower() == "qwen3_vl_4b":
         qwen_dir_4b = os.path.join("models", "_misc", "Qwen3-VL-4B-Instruct")
         if not os.path.isdir(qwen_dir_4b):
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     content=ft.Text("Qwen3-VL-4B-Instruct not found at models/_misc/Qwen3-VL-4B-Instruct. Use Models tab → Curated → Get to download."),
                     open=True,
-                )
+                ))
                 e.page.update()
             return
     elif (selected_model or "").lower() == "qwen3_vl_4b_hf":
         qwen_dir_4b = os.path.join("models", "_misc", "Qwen3-VL-4B-Instruct")
         if not os.path.isdir(qwen_dir_4b):
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     content=ft.Text("Qwen3-VL-4B-Instruct not found at models/_misc/Qwen3-VL-4B-Instruct. Use Models tab → Curated → Get to download."),
                     open=True,
-                )
+                ))
                 e.page.update()
             return
     elif (selected_model or "").lower() == "joycaption_llava":
         joy_dir = os.path.join("models", "_misc", "joycaption-llava")
         if not os.path.isdir(joy_dir):
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     content=ft.Text("JoyCaption not found at models/_misc/joycaption-llava. Use Models tab → Curated → Get to download."),
                     open=True,
-                )
+                ))
                 e.page.update()
             return
     elif (selected_model or "").lower().replace("-", "_") == "gemma_4_e4b":
         gemma_dir = os.path.join("models", "text_encoders", "gemma-4-E4B")
         if not os.path.isdir(gemma_dir):
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     content=ft.Text("Gemma-4-E4B not found at models/text_encoders/gemma-4-E4B."),
                     open=True,
-                )
+                ))
                 e.page.update()
             return
 
@@ -1318,7 +1318,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
                     except Exception:
                         pass
                     if e.page:
-                        e.page.snack_bar = ft.SnackBar(content=ft.Text("No images to process. Select images only or pick another model."), open=True)
+                        e.page.show_dialog(ft.SnackBar(content=ft.Text("No images to process. Select images only or pick another model.")))
                         e.page.update()
                     return
                 # Override selection to images only
@@ -1333,7 +1333,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
                 except Exception:
                     pass
                 if e.page:
-                    e.page.snack_bar = ft.SnackBar(content=ft.Text("Select images to run JoyCaption on a mixed dataset."), open=True)
+                    e.page.show_dialog(ft.SnackBar(content=ft.Text("Select images to run JoyCaption on a mixed dataset.")))
                     e.page.update()
                 return
         python_exe = (
@@ -1380,7 +1380,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
                     except Exception:
                         pass
                     if e.page:
-                        e.page.snack_bar = ft.SnackBar(content=ft.Text("No images to process. Select images only or pick another model."), open=True)
+                        e.page.show_dialog(ft.SnackBar(content=ft.Text("No images to process. Select images only or pick another model.")))
                         e.page.update()
                     return
                 selected_filenames = selected_images
@@ -1393,7 +1393,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
                 except Exception:
                     pass
                 if e.page:
-                    e.page.snack_bar = ft.SnackBar(content=ft.Text("Select images to run Gemma-4-E4B on a mixed dataset."), open=True)
+                    e.page.show_dialog(ft.SnackBar(content=ft.Text("Select images to run Gemma-4-E4B on a mixed dataset.")))
                     e.page.update()
                 return
         python_exe = (
@@ -1487,7 +1487,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
             processed_output_field_ref.update() if processed_output_field_ref.page else None
             page_err = getattr(e, 'page', None)
             if page_err:
-                page_err.snack_bar = ft.SnackBar(ft.Text(f"Failed to start job: {ex_sched}"), open=True)
+                page_err.show_dialog(ft.SnackBar(ft.Text(f"Failed to start job: {ex_sched}")))
                 page_err.update()
 
 def on_delete_captions_click(e: ft.ControlEvent, thumbnails_grid_control: ft.GridView, selected_dataset_ref, processed_progress_bar_ref, processed_output_field_ref, set_bottom_app_bar_height_func, update_thumbnails_func):
@@ -1497,7 +1497,7 @@ def on_delete_captions_click(e: ft.ControlEvent, thumbnails_grid_control: ft.Gri
 
     if not current_dataset_name:
         if page_for_dialog:
-            page_for_dialog.snack_bar = ft.SnackBar(content=ft.Text("No dataset selected."), open=True)
+            page_for_dialog.show_dialog(ft.SnackBar(content=ft.Text("No dataset selected.")))
             page_for_dialog.update()
         return
 
@@ -1543,15 +1543,15 @@ def perform_delete_captions(page_context: ft.Page, thumbnails_grid_control: ft.G
                 print(f"Error deleting caption file {txt_caption_path}: {e}")
 
     if page_context:
-        page_context.snack_bar = ft.SnackBar(content=ft.Text(f"Deleted {deleted_count} caption file(s) for {current_dataset_name}."), open=True)
+        page_context.show_dialog(ft.SnackBar(content=ft.Text(f"Deleted {deleted_count} caption file(s) for {current_dataset_name}.")))
         page_context.update()
     # Just update caption status instead of full thumbnail refresh
     update_thumbnail_caption_status(thumbnails_grid_control, dataset_folder_path, dataset_type)
 
 
 def stop_captioning(e: ft.ControlEvent,
-                    add_button: ft.ElevatedButton,
-                    delete_button: ft.ElevatedButton,
+                    add_button: ft.Button,
+                    delete_button: ft.Button,
                     thumbnails_grid_control: ft.GridView,
                     selected_dataset_ref,
                     processed_progress_bar_ref,
@@ -1629,7 +1629,7 @@ def stop_captioning(e: ft.ControlEvent,
         set_bottom_app_bar_height_func() # Adjust height after adding text
 
     if e.page:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text("Captioning process stopped."), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text("Captioning process stopped.")))
         e.page.update()
 
 
@@ -1650,7 +1650,7 @@ async def on_preprocess_dataset_click(e: ft.ControlEvent,
     current_dataset_name = selected_dataset_ref.get("value")
     if not current_dataset_name:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: No dataset selected for preprocessing."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: No dataset selected for preprocessing.")))
             e.page.update()
         return
 
@@ -1669,7 +1669,7 @@ async def on_preprocess_dataset_click(e: ft.ControlEvent,
     if not os.path.exists(input_captions_json_path):
         error_msg = f"Error: Preprocessing input file not found: {input_captions_json_path}"
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(error_msg), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(error_msg)))
             processed_output_field_ref.value = error_msg + "\n" # Display error in output field too
             processed_output_field_ref.visible = True
             set_bottom_app_bar_height_func()
@@ -1685,7 +1685,7 @@ async def on_preprocess_dataset_click(e: ft.ControlEvent,
     if not raw_bucket_str_val:
         error_msg = "Error: Bucket Size cannot be empty."
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(error_msg), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(error_msg)))
             processed_output_field_ref.value = error_msg + "\n"
             processed_output_field_ref.visible = True
             set_bottom_app_bar_height_func()
@@ -1698,7 +1698,7 @@ async def on_preprocess_dataset_click(e: ft.ControlEvent,
     if parsed_bucket_list is None:
         error_msg = f"Error parsing Bucket Size format: '{raw_bucket_str_val}'. Expected '[W, H, F]' or 'WxHxF'."
         if e.page:
-             e.page.snack_bar = ft.SnackBar(content=ft.Text(error_msg), open=True)
+             e.page.show_dialog(ft.SnackBar(content=ft.Text(error_msg)))
              processed_output_field_ref.value = error_msg + "\n"
              processed_output_field_ref.visible = True
              set_bottom_app_bar_height_func()
@@ -1711,7 +1711,7 @@ async def on_preprocess_dataset_click(e: ft.ControlEvent,
     if error_messages:
         error_msg = "Bucket Size validation errors:\n" + "\n".join(error_messages)
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Bucket Size validation failed. Check output."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Bucket Size validation failed. Check output.")))
             processed_output_field_ref.value = error_msg + "\n"
             processed_output_field_ref.visible = True
             set_bottom_app_bar_height_func()
@@ -1750,7 +1750,7 @@ async def on_caption_to_json_click(e: ft.ControlEvent, selected_dataset_ref, DAT
     current_dataset_name = selected_dataset_ref.get("value")
     if not current_dataset_name:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: No dataset selected."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: No dataset selected.")))
             e.page.update()
         return
 
@@ -1815,7 +1815,7 @@ async def on_caption_to_json_click(e: ft.ControlEvent, selected_dataset_ref, DAT
             json.dump(list(captions_dict.values()), f, indent=4)
 
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Updated {updated_count} captions in captions.json from .txt files."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Updated {updated_count} captions in captions.json from .txt files.")))
             if asyncio.iscoroutinefunction(update_thumbnails_func):
                 await update_thumbnails_func(page_ctx=e.page, grid_control=thumbnails_grid_ref_obj.current, force_refresh=True)
             else:
@@ -1824,14 +1824,14 @@ async def on_caption_to_json_click(e: ft.ControlEvent, selected_dataset_ref, DAT
 
     except Exception as ex:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"An error occurred: {ex}"), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"An error occurred: {ex}")))
             e.page.update()
 
 async def on_caption_to_txt_click(e: ft.ControlEvent, selected_dataset_ref, DATASETS_TYPE_ref, update_thumbnails_func=None, thumbnails_grid_control=None):
     current_dataset_name = selected_dataset_ref.get("value")
     if not current_dataset_name:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: No dataset selected."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: No dataset selected.")))
             e.page.update()
         return
 
@@ -1842,7 +1842,7 @@ async def on_caption_to_txt_click(e: ft.ControlEvent, selected_dataset_ref, DATA
 
     if not os.path.exists(captions_json_path):
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("captions.json not found."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("captions.json not found.")))
             e.page.update()
         return
 
@@ -1852,7 +1852,7 @@ async def on_caption_to_txt_click(e: ft.ControlEvent, selected_dataset_ref, DATA
 
         if not isinstance(captions_data, list):
             if e.page:
-                e.page.snack_bar = ft.SnackBar(content=ft.Text("captions.json is not a list."), open=True)
+                e.page.show_dialog(ft.SnackBar(content=ft.Text("captions.json is not a list.")))
                 e.page.update()
             return
 
@@ -1891,7 +1891,7 @@ async def on_caption_to_txt_click(e: ft.ControlEvent, selected_dataset_ref, DATA
             if appended_count > 0:
                 message_parts.append(f"appended to {appended_count}")
             message = " and ".join(message_parts) + " .txt file(s)"
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Updated {message} from captions.json."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Updated {message} from captions.json.")))
             # Refresh thumbnails so the [cap - yes/no] indicator updates after video captioning
             try:
                 if update_thumbnails_func and thumbnails_grid_control is not None:
@@ -1910,17 +1910,17 @@ async def on_caption_to_txt_click(e: ft.ControlEvent, selected_dataset_ref, DATA
 
     except Exception as ex:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"An error occurred: {ex}"), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"An error occurred: {ex}")))
             e.page.update()
 
 async def apply_affix_from_textfield(e: ft.ControlEvent, affix_type: str, selected_dataset_ref, DATASETS_TYPE_ref, update_thumbnails_func, thumbnails_grid_ref_obj, affix_text_field_ref: ft.Ref[ft.TextField]):
     if not selected_dataset_ref["value"]:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text("Please select a dataset first."), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text("Please select a dataset first.")))
         if e.page: e.page.update()
         return
 
     if not affix_text_field_ref.current or not affix_text_field_ref.current.value:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text("Affix text cannot be empty. Please enter text in the 'Text' field."), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text("Affix text cannot be empty. Please enter text in the 'Text' field.")))
         if e.page: e.page.update()
         return
     
@@ -1945,7 +1945,7 @@ async def apply_affix_from_textfield(e: ft.ControlEvent, affix_type: str, select
         media_files_to_process = get_media_files(dataset_folder_path, DATASETS_TYPE_ref["value"])
 
     if not media_files_to_process:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text(f"No media files to process."), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text(f"No media files to process.")))
         if e.page: e.page.update()
         return
 
@@ -1970,7 +1970,7 @@ async def apply_affix_from_textfield(e: ft.ControlEvent, affix_type: str, select
             modified_count += 1
         
         if modified_count > 0:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Successfully {affix_type}ed to {modified_count} captions."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Successfully {affix_type}ed to {modified_count} captions.")))
             if affix_text_field_ref.current:
                 affix_text_field_ref.current.value = ""
             
@@ -1980,7 +1980,7 @@ async def apply_affix_from_textfield(e: ft.ControlEvent, affix_type: str, select
                 update_thumbnails_func(e.page, thumbnails_grid_ref_obj.current, force_refresh=False)
                 
     except Exception as ex:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Error applying affix: {ex}"), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Error applying affix: {ex}")))
     finally:
         if e.page: e.page.update()
 
@@ -1989,7 +1989,7 @@ async def on_fill_empty_txt_click(e: ft.ControlEvent, selected_dataset_ref, DATA
     current_dataset_name = selected_dataset_ref.get("value")
     if not current_dataset_name:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text("Error: No dataset selected."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text("Error: No dataset selected.")))
             e.page.update()
         return
 
@@ -2012,7 +2012,7 @@ async def on_fill_empty_txt_click(e: ft.ControlEvent, selected_dataset_ref, DATA
                 created_count += 1
 
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Created {created_count} empty .txt file(s)."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Created {created_count} empty .txt file(s).")))
             if asyncio.iscoroutinefunction(update_thumbnails_func):
                 await update_thumbnails_func(page_ctx=e.page, grid_control=thumbnails_grid_ref_obj.current, force_refresh=True)
             else:
@@ -2021,18 +2021,18 @@ async def on_fill_empty_txt_click(e: ft.ControlEvent, selected_dataset_ref, DATA
 
     except Exception as ex:
         if e.page:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"An error occurred: {ex}"), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"An error occurred: {ex}")))
             e.page.update()
 
 
 async def find_and_replace_in_captions(e: ft.ControlEvent, selected_dataset_ref, DATASETS_TYPE_ref, find_text_field_ref: ft.Ref[ft.TextField], replace_text_field_ref: ft.Ref[ft.TextField], update_thumbnails_func, thumbnails_grid_ref_obj):
     if not selected_dataset_ref["value"]:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text("Please select a dataset first."), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text("Please select a dataset first.")))
         if e.page: e.page.update()
         return
 
     if not find_text_field_ref.current or not find_text_field_ref.current.value:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text("Find text cannot be empty."), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text("Find text cannot be empty.")))
         if e.page: e.page.update()
         return
     
@@ -2058,7 +2058,7 @@ async def find_and_replace_in_captions(e: ft.ControlEvent, selected_dataset_ref,
         media_files_to_process = get_media_files(dataset_folder_path, DATASETS_TYPE_ref["value"])
 
     if not media_files_to_process:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text(f"No media files to process."), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text(f"No media files to process.")))
         if e.page: e.page.update()
         return
 
@@ -2084,7 +2084,7 @@ async def find_and_replace_in_captions(e: ft.ControlEvent, selected_dataset_ref,
                 replacements_made += original_caption.count(find_text) if find_text else 0
         
         if modified_count > 0:
-            e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Made {replacements_made} replacement(s) in {modified_count} caption(s)."), open=True)
+            e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Made {replacements_made} replacement(s) in {modified_count} caption(s).")))
             if find_text_field_ref.current: find_text_field_ref.current.value = ""
             if replace_text_field_ref.current: replace_text_field_ref.current.value = ""
             
@@ -2094,6 +2094,6 @@ async def find_and_replace_in_captions(e: ft.ControlEvent, selected_dataset_ref,
                 update_thumbnails_func(e.page, thumbnails_grid_ref_obj.current, force_refresh=False)
                 
     except Exception as ex:
-        e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Error during find and replace: {ex}"), open=True)
+        e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Error during find and replace: {ex}")))
     finally:
         if e.page: e.page.update()

@@ -342,7 +342,7 @@ def run_time_remap_processing(
         print(f"Time remap complete: {success_count} remapped, {error_count} errors")
 
         summary = f"Done! Time remapped: {success_count}, Errors: {error_count}"
-        page_ctx.snack_bar = ft.SnackBar(ft.Text(summary), open=True)
+        page_ctx.show_dialog(ft.SnackBar(ft.Text(summary)))
         page_ctx.update()
 
     thread = threading.Thread(target=run_processing, daemon=False)
@@ -379,10 +379,10 @@ def run_vace_processing(
             results.append(result)
 
             # Update progress
-            page_ctx.snack_bar = ft.SnackBar(
+            page_ctx.show_dialog(ft.SnackBar(
                 ft.Text(f"Processing {i+1}/{total_videos}: {result.get('video', 'Unknown')} - {result.get('status', 'unknown')}"),
                 open=True
-            )
+            ))
             page_ctx.update()
 
         # Final summary
@@ -391,7 +391,7 @@ def run_vace_processing(
         error_count = sum(1 for r in results if r['status'] == 'error')
         print(f"Processing complete: {success_count} success, {skipped_count} skipped, {error_count} errors")
         summary = f"VACE created: {success_count}, Skipped: {skipped_count}, Errors: {error_count}"
-        page_ctx.snack_bar = ft.SnackBar(ft.Text(summary), open=True)
+        page_ctx.show_dialog(ft.SnackBar(ft.Text(summary)))
         page_ctx.update()
 
     thread = threading.Thread(target=run_processing, daemon=False)
@@ -698,10 +698,10 @@ def run_pyscenedetect_processing(
                 else:
                     status_msg += f" - {result.get('status', 'unknown')}"
 
-                page_ctx.snack_bar = ft.SnackBar(
+                page_ctx.show_dialog(ft.SnackBar(
                     ft.Text(f"Processing {i+1}/{total_videos}: {status_msg}"),
                     open=True
-                )
+                ))
                 page_ctx.update()
 
         # Final summary
@@ -713,7 +713,7 @@ def run_pyscenedetect_processing(
 
         if page_ctx:
             summary = f"Done! Created {total_outputs} video(s) from {success_count} source(s). Errors: {error_count}"
-            page_ctx.snack_bar = ft.SnackBar(ft.Text(summary), open=True)
+            page_ctx.show_dialog(ft.SnackBar(ft.Text(summary)))
             page_ctx.update()
 
     thread = threading.Thread(target=run_processing, daemon=False)
@@ -758,7 +758,7 @@ def run_trim_processing(
         print(f"Processing complete: {success_count} trimmed, {skipped_count} skipped, {error_count} errors")
 
         summary = f"Done! Trimmed: {success_count}, Skipped: {skipped_count}, Errors: {error_count}"
-        page_ctx.snack_bar = ft.SnackBar(ft.Text(summary), open=True)
+        page_ctx.show_dialog(ft.SnackBar(ft.Text(summary)))
         page_ctx.update()
 
     thread = threading.Thread(target=run_processing, daemon=False)

@@ -281,8 +281,7 @@ class TopBarUtils:
             _handle_save_as_web(page)
             return
 
-        file_picker = ft.FilePicker()
-        page.overlay.append(file_picker)
+        file_picker = ft.FilePicker()  # Service: auto-registers on construction
         page.update()
         def on_save_result(e: ft.FilePickerResultEvent):
             if e.path:
@@ -334,9 +333,10 @@ class TopBarUtils:
         file_picker.on_result = on_save_result
         default_name = "dpipe_config.toml"
         default_dir = str(TopBarUtils._ensure_default_config_dir())
-        file_picker.save_file(
+        page.run_task(
+            file_picker.save_file,
             dialog_title="Save config as TOML", file_name=default_name,
-            initial_directory=default_dir, allowed_extensions=["toml"]
+            initial_directory=default_dir, allowed_extensions=["toml"],
         )
 
     @staticmethod
@@ -446,8 +446,7 @@ class TopBarUtils:
             _handle_open_web(page, set_as_current=set_as_current)
             return
 
-        file_picker = ft.FilePicker()
-        page.overlay.append(file_picker)
+        file_picker = ft.FilePicker()  # Service: auto-registers on construction
         page.file_picker_open_ref = file_picker # Store ref if needed elsewhere
         page.update()
         def on_open_result(e: ft.FilePickerResultEvent):
@@ -532,9 +531,10 @@ class TopBarUtils:
         file_picker.on_result = on_open_result
         default_dir = os.path.abspath(os.path.join(os.getcwd(), "workspace", "configs"))
         if not os.path.exists(default_dir): os.makedirs(default_dir)
-        file_picker.pick_files(
+        page.run_task(
+            file_picker.pick_files,
             dialog_title="Open config TOML", initial_directory=default_dir,
-            allowed_extensions=["toml"], allow_multiple=False
+            allowed_extensions=["toml"], allow_multiple=False,
         )
 
     @staticmethod
@@ -550,7 +550,7 @@ class TopBarUtils:
             logger.error(f"Default config file not found at: {default_path}")
             # Optionally show a message to the user in the UI
             if hasattr(page, "show_snackbar"): # Assuming a snackbar method
-                page.show_snackbar(ft.SnackBar(ft.Text(f"Error: Default config not found."), open=True))
+                page.show_snackbar(ft.SnackBar(ft.Text(f"Error: Default config not found.")))
             return
 
         TopBarUtils.handle_open(page, file_path=default_path, set_as_current=False) # set_as_current=False for default

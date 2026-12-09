@@ -51,7 +51,7 @@ def _generic_video_operation_ui_update(
     operation_message: str = "Video operation successful."
     ):
     if page:
-        page.snack_bar = ft.SnackBar(ft.Text(operation_message), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(operation_message)))
         vpu.update_video_info_json(processed_video_path)
         if on_caption_updated_callback:
             on_caption_updated_callback(processed_video_path) 
@@ -64,10 +64,10 @@ def on_flip_horizontal(page: ft.Page, current_video_path: str, video_list: Optio
             shutil.move(temp_output_path, current_video_path)
             _generic_video_operation_ui_update(page, current_video_path, video_list, on_caption_updated_callback, msg)
         except Exception as e:
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Error moving flipped file: {e}"), open=True); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error moving flipped file: {e}"))); page.update()
             if os.path.exists(temp_output_path): os.remove(temp_output_path)
     else:
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
 
 def on_rotate_90_video_action(page: ft.Page, current_video_path: str, direction: str, video_list: Optional[List[str]], on_caption_updated_callback: Optional[Callable]):
     success, msg, temp_output_path = vpu.rotate_video_90(current_video_path, direction)
@@ -76,10 +76,10 @@ def on_rotate_90_video_action(page: ft.Page, current_video_path: str, direction:
             shutil.move(temp_output_path, current_video_path)
             _generic_video_operation_ui_update(page, current_video_path, video_list, on_caption_updated_callback, msg)
         except Exception as e:
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Error moving rotated file: {e}"), open=True); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error moving rotated file: {e}"))); page.update()
             if os.path.exists(temp_output_path): os.remove(temp_output_path)
     else:
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
 
 def on_reverse(page: ft.Page, current_video_path: str, video_list: Optional[List[str]], on_caption_updated_callback: Optional[Callable]): 
     success, msg, temp_output_path = vpu.reverse_video(current_video_path)
@@ -88,10 +88,10 @@ def on_reverse(page: ft.Page, current_video_path: str, video_list: Optional[List
             shutil.move(temp_output_path, current_video_path)
             _generic_video_operation_ui_update(page, current_video_path, video_list, on_caption_updated_callback, msg)
         except Exception as e:
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Error moving reversed file: {e}"), open=True); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error moving reversed file: {e}"))); page.update()
             if os.path.exists(temp_output_path): os.remove(temp_output_path)
     else:
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
 
 def on_time_remap(page: ft.Page, current_video_path: str, speed_multiplier: float, video_list: Optional[List[str]], on_caption_updated_callback: Optional[Callable]): 
     success, msg, temp_output_path = vpu.time_remap_video_by_speed(current_video_path, speed_multiplier)
@@ -100,20 +100,20 @@ def on_time_remap(page: ft.Page, current_video_path: str, speed_multiplier: floa
             shutil.move(temp_output_path, current_video_path)
             _generic_video_operation_ui_update(page, current_video_path, video_list, on_caption_updated_callback, msg)
         except Exception as e:
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Error moving remapped file: {e}"), open=True); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error moving remapped file: {e}"))); page.update()
             if os.path.exists(temp_output_path): os.remove(temp_output_path)
     else:
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
 
 def handle_crop_video_click(page: ft.Page, width_field: Optional[ft.TextField], height_field: Optional[ft.TextField], current_video_path: str, video_list: Optional[List[str]] = None, on_caption_updated_callback: Optional[Callable] = None, should_update_ui: bool = True): 
     if not width_field or not width_field.value or not height_field or not height_field.value : 
-        if page and should_update_ui: page.snack_bar = ft.SnackBar(ft.Text("Width and Height must be specified."), open=True); page.update()
+        if page and should_update_ui: page.show_dialog(ft.SnackBar(ft.Text("Width and Height must be specified."))); page.update()
         return
     try:
         target_width = int(width_field.value)
         target_height = int(height_field.value)
     except ValueError:
-        if page and should_update_ui: page.snack_bar = ft.SnackBar(ft.Text("Invalid Width or Height value."), open=True); page.update()
+        if page and should_update_ui: page.show_dialog(ft.SnackBar(ft.Text("Invalid Width or Height value."))); page.update()
         return
 
     success, msg, temp_output_path = vpu.crop_video_to_dimensions(current_video_path, target_width, target_height)
@@ -125,15 +125,15 @@ def handle_crop_video_click(page: ft.Page, width_field: Optional[ft.TextField], 
                  _generic_video_operation_ui_update(page, current_video_path, video_list, on_caption_updated_callback, msg)
             else: 
                 vpu.update_video_info_json(current_video_path)
-                if page: page.snack_bar = ft.SnackBar(ft.Text(f"{os.path.basename(current_video_path)}: {msg}" if msg else f"{os.path.basename(current_video_path)} cropped (batch)."), duration=2000, open=True)
+                if page: page.show_dialog(ft.SnackBar(ft.Text(f"{os.path.basename(current_video_path)}: {msg}" if msg else f"{os.path.basename(current_video_path)} cropped (batch)."), duration=2000))
         except Exception as e:
             final_msg = f"Error moving cropped file for {os.path.basename(current_video_path)}: {e}"
-            if page and should_update_ui: page.snack_bar = ft.SnackBar(ft.Text(final_msg), open=True)
+            if page and should_update_ui: page.show_dialog(ft.SnackBar(ft.Text(final_msg)))
             print(final_msg)
             if os.path.exists(temp_output_path): os.remove(temp_output_path)
     else:
         final_msg = msg if msg else f"Failed to crop {os.path.basename(current_video_path)}."
-        if page and should_update_ui: page.snack_bar = ft.SnackBar(ft.Text(final_msg), open=True)
+        if page and should_update_ui: page.show_dialog(ft.SnackBar(ft.Text(final_msg)))
         print(final_msg)
 
     if page and not should_update_ui: 
@@ -148,11 +148,11 @@ def handle_crop_all_videos(
     on_caption_updated_callback: Optional[Callable]
 ): 
     if not video_list:
-        if page: page.snack_bar = ft.SnackBar(ft.Text("No videos in the list to crop."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("No videos in the list to crop."))); page.update()
         return
     
     if not width_field or not width_field.value or not height_field or not height_field.value:
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Width and Height must be specified for batch crop."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Width and Height must be specified for batch crop."))); page.update()
         return
 
     processed_count = 0
@@ -176,7 +176,7 @@ def handle_crop_all_videos(
 
     if page:
         # Display a summary snackbar
-        page.snack_bar = ft.SnackBar(ft.Text(f"Batch crop attempt finished for {processed_count} videos. Review individual messages."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(f"Batch crop attempt finished for {processed_count} videos. Review individual messages.")))
         
         # Call general callback and update page only if dialog wasn't specifically refreshed for the current video
         if on_caption_updated_callback and not dialog_refreshed_for_current_video:
@@ -234,10 +234,10 @@ def cut_to_frames(page: ft.Page, current_video_path: str, start_frame: int, end_
             if refresh_dialog_callback:
                 refresh_dialog_callback()
         except Exception as e:
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Error moving cut file: {e}"), open=True); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error moving cut file: {e}"))); page.update()
             if os.path.exists(temp_output_path): os.remove(temp_output_path)
     else:
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
 
 def cut_to_frames_both(page: ft.Page, original_video_path: str, control_video_path: Optional[str], start_frame: int, end_frame: int, video_list: Optional[List[str]], on_caption_updated_callback: Optional[Callable], refresh_dialog_callback: Optional[Callable] = None, thumbnail_update_callback: Optional[Callable] = None, force_reencode: bool = False):
     """Cut both original and control videos to the specified frame range."""
@@ -248,14 +248,14 @@ def cut_to_frames_both(page: ft.Page, original_video_path: str, control_video_pa
         if success and temp_output_path:
             try:
                 shutil.move(temp_output_path, video_path)
-                if page: page.snack_bar = ft.SnackBar(ft.Text(f"Cut {video_label} to frames {start_frame}-{end_frame}."), duration=1500, open=True); page.update()
+                if page: page.show_dialog(ft.SnackBar(ft.Text(f"Cut {video_label} to frames {start_frame}-{end_frame}."), duration=1500)); page.update()
                 return True
             except Exception as e:
-                if page: page.snack_bar = ft.SnackBar(ft.Text(f"Error moving {video_label}: {e}"), open=True); page.update()
+                if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error moving {video_label}: {e}"))); page.update()
                 if os.path.exists(temp_output_path): os.remove(temp_output_path)
                 return False
         else:
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Failed to cut {video_label}: {msg}"), open=True); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Failed to cut {video_label}: {msg}"))); page.update()
             return False
 
     # Cut original video
@@ -306,7 +306,7 @@ def cut_to_frames_both(page: ft.Page, original_video_path: str, control_video_pa
 
 def split_to_video(page: ft.Page, current_video_path: str, split_frame: int, video_list: Optional[List[str]], on_caption_updated_callback: Optional[Callable], video_player_instance_from_dialog_state: Optional[Video], refresh_dialog_callback: Optional[Callable] = None, thumbnail_update_callback: Optional[Callable] = None):
     if split_frame <= 0:
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Split frame must be greater than 0."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Split frame must be greater than 0."))); page.update()
         return
 
     success, msg, temp_path1, temp_path2 = vpu.split_video_by_frame(current_video_path, split_frame)
@@ -324,7 +324,7 @@ def split_to_video(page: ft.Page, current_video_path: str, split_frame: int, vid
             final_path2 = f"{final_path2_base}_{counter}{ext}"
             counter += 1
             if counter > 100:
-                if page: page.snack_bar = ft.SnackBar(ft.Text("Could not find a unique name for split part 2."), open=True); page.update()
+                if page: page.show_dialog(ft.SnackBar(ft.Text("Could not find a unique name for split part 2."))); page.update()
                 if os.path.exists(temp_path1): os.remove(temp_path1)
                 if os.path.exists(temp_path2): os.remove(temp_path2)
                 return
@@ -335,7 +335,7 @@ def split_to_video(page: ft.Page, current_video_path: str, split_frame: int, vid
             vpu.update_video_info_json(final_path1)
             vpu.update_video_info_json(final_path2)
 
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Video split. Original updated, new: {os.path.basename(final_path2)}"), open=True)
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Video split. Original updated, new: {os.path.basename(final_path2)}")))
 
             # Update thumbnails to reflect changes in dataset (new video added)
             if thumbnail_update_callback:
@@ -351,11 +351,11 @@ def split_to_video(page: ft.Page, current_video_path: str, split_frame: int, vid
             page.update()
 
         except Exception as e:
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Error moving split files: {e}"), open=True); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error moving split files: {e}"))); page.update()
             if os.path.exists(temp_path1): os.remove(temp_path1) 
             if os.path.exists(temp_path2): os.remove(temp_path2) 
     else:
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
         if temp_path1 and os.path.exists(temp_path1): os.remove(temp_path1)
         if temp_path2 and os.path.exists(temp_path2): os.remove(temp_path2)
 
@@ -367,10 +367,10 @@ def cut_all_videos_to_max(
     on_caption_updated_callback: Optional[Callable]
 ): 
     if not video_list:
-        if page: page.snack_bar = ft.SnackBar(ft.Text("No videos in list to cut."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("No videos in list to cut."))); page.update()
         return
     if num_to_cut_to <= 0:
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Number of frames to cut to must be positive."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Number of frames to cut to must be positive."))); page.update()
         return
 
     processed_count = 0
@@ -397,7 +397,7 @@ def cut_all_videos_to_max(
                 vpu.update_video_info_json(video_path_item) # Update JSON after successful move
                 processed_count += 1
                 successfully_processed_paths.append(video_path_item) # New: add to list
-                if page: page.snack_bar = ft.SnackBar(ft.Text(f"Cut {os.path.basename(video_path_item)} to {num_to_cut_to} frames."), duration=2000, open=True); page.update()
+                if page: page.show_dialog(ft.SnackBar(ft.Text(f"Cut {os.path.basename(video_path_item)} to {num_to_cut_to} frames."), duration=2000)); page.update()
             except Exception as e:
                 failed_count += 1
                 print(f"Error moving cut file for {os.path.basename(video_path_item)}: {e}")
@@ -405,10 +405,10 @@ def cut_all_videos_to_max(
         else:
             failed_count +=1
             print(f"Failed to cut {os.path.basename(video_path_item)}: {msg}")
-            if page: page.snack_bar = ft.SnackBar(ft.Text(f"Failed to cut {os.path.basename(video_path_item)}: {msg}"), open=True); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Failed to cut {os.path.basename(video_path_item)}: {msg}"))); page.update()
     
     if page:
-        page.snack_bar = ft.SnackBar(ft.Text(f"Batch cut complete: {processed_count} succeeded, {failed_count} failed."), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(f"Batch cut complete: {processed_count} succeeded, {failed_count} failed.")))
         
         refreshed_current_video = False
         if current_video_path_in_dialog and current_video_path_in_dialog in successfully_processed_paths:
@@ -432,7 +432,7 @@ def on_clean_action_handler(page: ft.Page, current_video_path: str, overlay_coor
         Padding in pixels to expand around the selected area for processing.
     """
     if not current_video_path or not os.path.exists(current_video_path):
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Error: Invalid video path for cleaning."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Error: Invalid video path for cleaning."))); page.update()
         return
 
     # Get video resolution
@@ -441,7 +441,7 @@ def on_clean_action_handler(page: ft.Page, current_video_path: str, overlay_coor
     video_height = metadata.get('height')
 
     if not video_width or not video_height:
-        if page: page.snack_bar = ft.SnackBar(ft.Text(f"Error: Could not get video resolution for {os.path.basename(current_video_path)}"), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error: Could not get video resolution for {os.path.basename(current_video_path)}"))); page.update()
         return
 
     # selected_area_zone is (left, top, width, height) in display coordinates
@@ -537,22 +537,22 @@ def on_clean_action_handler(page: ft.Page, current_video_path: str, overlay_coor
             cleaned_filename = os.path.basename(cleaned_video_path)
             msg = f"Cleaned video saved as: {cleaned_filename}"
             if page:
-                page.snack_bar = ft.SnackBar(ft.Text(msg), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(msg)))
                 page.update()
         else:
             raise FileNotFoundError(f"Expected output file not found: {cleaned_video_path}")
 
     except subprocess.CalledProcessError as e:
         msg = f"Command failed with error code {e.returncode}. See console for details."
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
         print(msg)
     except FileNotFoundError:
         msg = "Error: 'python' command or script not found. Ensure Python is installed and in your PATH, and the script path is correct."
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
         print(msg)
     except Exception as e:
         msg = f"An unexpected error occurred during cleaning: {e}"
-        if page: page.snack_bar = ft.SnackBar(ft.Text(msg), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(msg))); page.update()
         print(msg)
 
 def split_selected_videos_into_chunks(page: ft.Page, seconds_per_chunk: float, thumbnail_update_callback: Optional[Callable] = None, force_reencode: bool = False):
@@ -570,12 +570,12 @@ def split_selected_videos_into_chunks(page: ft.Page, seconds_per_chunk: float, t
         print(f"Imported video_files_list: {video_files_list}")
     except ImportError as e:
         print(f"Import error: {e}")
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Error: Could not access selected videos."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Error: Could not access selected videos."))); page.update()
         return
 
     if seconds_per_chunk <= 0:
         print(f"Invalid seconds value: {seconds_per_chunk}")
-        if page: page.snack_bar = ft.SnackBar(ft.Text("Please enter a valid number of seconds (> 0)."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("Please enter a valid number of seconds (> 0)."))); page.update()
         return
 
     # Get selected video filenames from thumbnail grid
@@ -587,11 +587,11 @@ def split_selected_videos_into_chunks(page: ft.Page, seconds_per_chunk: float, t
     if not selected_filenames:
         print("No videos selected")
         if page:
-            page.snack_bar = ft.SnackBar(
+            page.show_dialog(ft.SnackBar(
                 ft.Text("❌ No videos selected. Please select videos in the main dataset view before using 'Slice to'.\n\n💡 If you want to split the current video you're viewing, use the 'Split' button inside the video player dialog instead."),
                 open=True,
                 duration=10000  # Show for 10 seconds
-            );
+            ));
             page.update()
         return
 
@@ -610,7 +610,7 @@ def split_selected_videos_into_chunks(page: ft.Page, seconds_per_chunk: float, t
 
     if not selected_videos:
         print("No valid selected videos found")
-        if page: page.snack_bar = ft.SnackBar(ft.Text("No valid selected videos found."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("No valid selected videos found."))); page.update()
         return
 
     # Process each selected video
@@ -623,17 +623,17 @@ def split_selected_videos_into_chunks(page: ft.Page, seconds_per_chunk: float, t
 
             if success:
                 total_processed += 1
-                if page: page.snack_bar = ft.Text(f"Chunked: {os.path.basename(video_path)} - {result_msg}"); page.update()
+                if page: page.show_dialog(ft.SnackBar(ft.Text(f"Chunked: {os.path.basename(video_path)} - {result_msg}")))
             else:
-                if page: page.snack_bar = ft.Text(f"Failed to chunk {os.path.basename(video_path)}: {result_msg}"); page.update()
+                if page: page.show_dialog(ft.SnackBar(ft.Text(f"Failed to chunk {os.path.basename(video_path)}: {result_msg}")))
         except Exception as e:
             print(f"Error processing {os.path.basename(video_path)}: {e}")
-            if page: page.snack_bar = ft.Text(f"Error processing {os.path.basename(video_path)}: {e}"); page.update()
+            if page: page.show_dialog(ft.SnackBar(ft.Text(f"Error processing {os.path.basename(video_path)}: {e}")))
 
     # Final status and thumbnail update
     if total_processed > 0:
         print(f"Successfully processed {total_processed} videos")
-        if page: page.snack_bar = ft.SnackBar(ft.Text(f"Successfully chunked {total_processed} video(s)!"), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text(f"Successfully chunked {total_processed} video(s)!"))); page.update()
 
         # Update thumbnails
         if thumbnail_update_callback:
@@ -643,7 +643,7 @@ def split_selected_videos_into_chunks(page: ft.Page, seconds_per_chunk: float, t
             print("No thumbnail update callback provided")
     else:
         print("No videos were successfully chunked")
-        if page: page.snack_bar = ft.SnackBar(ft.Text("No videos were successfully chunked."), open=True); page.update()
+        if page: page.show_dialog(ft.SnackBar(ft.Text("No videos were successfully chunked."))); page.update()
 
 def _split_single_video_into_chunks(video_path: str, seconds_per_chunk: float, force_reencode: bool = False) -> Tuple[bool, str]:
     """

@@ -61,12 +61,12 @@ dependencies:
 
     - flatbuffers==25.2.10
     - flatten-json==0.1.14
-    - flet-cli==0.28.3
-    - flet-desktop-light==0.28.3
-    - flet-desktop==0.28.3
-    - flet-video==0.1.1
-    - flet-web==0.28.3
-    - flet==0.28.3
+    - flet-cli==1.1.4
+    - flet-charts==1.1.4
+    - flet-desktop==1.1.4
+    - flet-video==1.1.4
+    - flet-web==1.1.4
+    - flet==1.1.4
 
     - arrow==1.4.0
     - psutil==7.0.0

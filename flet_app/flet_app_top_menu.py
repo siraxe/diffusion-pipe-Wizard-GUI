@@ -1,4 +1,5 @@
 import flet as ft
+from flet_app.url_utils import launch_url
 from flet_app.ui_popups.about import open_about_dialog
 from flet_app.settings_popup import open_settings_dialog
 from flet_app.ui.utils.utils_top_menu import TopBarUtils
@@ -19,7 +20,7 @@ def handle_menu_item_click(page: ft.Page, e):
             open_about_dialog(page)
         elif clicked_text == "Help":
             try:
-                page.launch_url("https://github.com/tdrussell/diffusion-pipe/blob/main/docs/supported_models.md")
+                launch_url("https://github.com/tdrussell/diffusion-pipe/blob/main/docs/supported_models.md")
             except Exception:
                 pass
         elif clicked_text == "Settings":
@@ -62,7 +63,7 @@ def build_file_menu(on_menu_item_click, page, text_size):
     return ft.SubmenuButton(
         content=ft.Container(
             content=ft.Text("File", size=text_size),
-            padding=ft.padding.symmetric(horizontal=8, vertical=5),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=5),
             bgcolor=ft.Colors.TRANSPARENT
         ),
         controls=[
@@ -90,7 +91,7 @@ def build_edit_menu(page, text_size,on_menu_item_click):
     return ft.SubmenuButton(
         content=ft.Container(
             content=ft.Text("Edit", size=text_size),
-            padding=ft.padding.symmetric(horizontal=8, vertical=5),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=5),
             bgcolor=ft.Colors.TRANSPARENT
         ),
         controls=[
@@ -110,7 +111,7 @@ def build_view_menu(on_menu_item_click, text_size):
     return ft.SubmenuButton(
         content=ft.Container(
             content=ft.Text("View", size=text_size),
-            padding=ft.padding.symmetric(horizontal=8, vertical=5),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=5),
             bgcolor=ft.Colors.TRANSPARENT
         ),
         controls=[
@@ -156,10 +157,15 @@ def build_menu_bar(page: ft.Page, on_menu_item_click, text_size=10):
                     [
                         ft.MenuBar(
                             style=ft.MenuStyle(
-                                alignment=ft.alignment.top_left,
+                                alignment=ft.Alignment.TOP_LEFT,
                                 shape=ft.RoundedRectangleBorder(radius=0),
                                 elevation=0,
                                 shadow_color="transparent",
+                                # Flutter's MenuBar paints its own surface
+                                # (M3 colorScheme.surfaceContainer = gray) when
+                                # bgcolor is unset; keep it transparent so the
+                                # panel's #1d2024 shows through.
+                                bgcolor=ft.Colors.TRANSPARENT,
                             ),
                             controls=[
                                 build_file_menu(on_menu_item_click, page, text_size),
@@ -172,7 +178,7 @@ def build_menu_bar(page: ft.Page, on_menu_item_click, text_size=10):
                         ft.Container(width=8),
                         ft.Container(
                             content=filename_display,
-                            padding=ft.padding.symmetric(horizontal=2, vertical=0),
+                            padding=ft.Padding.symmetric(horizontal=2, vertical=0),
                             tooltip="Current configuration file",
                         ),
                     ],
@@ -188,7 +194,7 @@ def build_menu_bar(page: ft.Page, on_menu_item_click, text_size=10):
         ),
         expand=True,
         bgcolor="#1d2024",
-        padding=ft.padding.symmetric(horizontal=10, vertical=5),
+        padding=ft.Padding.symmetric(horizontal=10, vertical=5),
     )
 
 # =====================

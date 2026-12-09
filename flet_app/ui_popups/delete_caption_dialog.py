@@ -21,7 +21,7 @@ class DeleteCaptionDialog(PopupDialogBase):
         self.dialog_content_container.content = ft.Column([
             content,
             ft.Row([
-                ft.ElevatedButton(
+                ft.Button(
                     "Delete",
                     on_click=self._handle_confirm,
                     style=BTN_STYLE2_RED

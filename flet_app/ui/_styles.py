@@ -5,7 +5,7 @@ COMMON_INPUT_STYLE = {
     "text_size": 12,
     "text_style": ft.TextStyle(size=12),
 
-    "content_padding": ft.padding.symmetric(vertical=10, horizontal=10),
+    "content_padding": ft.Padding.symmetric(vertical=10, horizontal=10),
     "dense": True,
     "border_color": ft.Colors.BLUE_GREY_200,
     "focused_border_color": ft.Colors.BLUE_GREY_700,
@@ -56,7 +56,7 @@ def create_dropdown(label, value, options, hint_text=None, expand=None, col=None
     # Make dropdowns more compact than textfields by overriding padding and font sizes
     _compact_style = dict(COMMON_INPUT_STYLE)
     # Reduce inner offsets further for dropdowns (tighter left/right and top/bottom)
-    _compact_style["content_padding"] = ft.padding.symmetric(vertical=2, horizontal=6)
+    _compact_style["content_padding"] = ft.Padding.symmetric(vertical=2, horizontal=6)
     # Keep control compact but improve readability by increasing font sizes
     _compact_style["text_size"] = 15
     _compact_style["text_style"] = ft.TextStyle(size=15)
@@ -72,7 +72,7 @@ def create_dropdown(label, value, options, hint_text=None, expand=None, col=None
         disabled=disabled,
         expand=expand,
         col=col,
-        on_change=on_change,
+        on_select=on_change,
         ref=ref,
         # Make dropdowns more compact globally
         scale=(scale if scale is not None else 0.75),
@@ -84,14 +84,14 @@ def add_section_title(title):
     return [
         ft.Container(
             content=ft.Text(title, weight=ft.FontWeight.BOLD, size=16),
-            margin=ft.margin.only(bottom=-5)
+            margin=ft.Margin.only(bottom=-5)
         ),
         ft.Divider(height=5, thickness=1) # Using height 5 for consistency with sampling page
     ]
 
 # --- Popup Styles ---
 POPUP_ACTIONS_ALIGNMENT = ft.MainAxisAlignment.END
-POPUP_BORDER_RADIUS = ft.border_radius.all(10) # Example radius, adjust as needed
+POPUP_BORDER_RADIUS = ft.BorderRadius.all(10) # Example radius, adjust as needed
 
 # Image Player Dialog Dimensions
 IMAGE_PLAYER_DIALOG_WIDTH = 750
@@ -124,7 +124,7 @@ BUTTON_HEIGHT = 40
 
 def create_styled_button(text, on_click=None, col=None, width=BUTTON_WIDTH, height=BUTTON_HEIGHT, button_style=BTN_STYLE, **kwargs):
     """Helper to create a consistently styled button."""
-    return ft.ElevatedButton(
+    return ft.Button(
         text,
         on_click=on_click,
         style=button_style,
@@ -136,7 +136,7 @@ def create_styled_button(text, on_click=None, col=None, width=BUTTON_WIDTH, heig
 
 def create_checkbox(label, value, data, col=None, expand=None, scale=None, align="center", margin=None):
     """Helper function to create a Checkbox with common styling."""
-    alignment = ft.alignment.center_left if align == "left" else ft.alignment.center
+    alignment = ft.Alignment.CENTER_LEFT if align == "left" else ft.Alignment.CENTER
     return ft.Container(
         content=ft.Checkbox(
             label=label,

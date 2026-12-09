@@ -33,7 +33,7 @@ def get_models_tab_content(page: ft.Page):
     )
 
     # Match styling to the "Refresh" button used in the Models list header
-    download_btn = ft.ElevatedButton(
+    download_btn = ft.Button(
         "Download Model",
         icon=ft.Icons.DOWNLOAD,
         width=150,
@@ -56,7 +56,7 @@ def get_models_tab_content(page: ft.Page):
     console_container = ft.Container(
         content=console_list,
         visible=False,
-        margin=ft.margin.only(top=8),
+        margin=ft.Margin.only(top=8),
         bgcolor="#0f0f0f",
         padding=10,
         border_radius=6,
@@ -96,8 +96,7 @@ def get_models_tab_content(page: ft.Page):
             return
         src = (url_field.value or "").strip()
         if not src:
-            page.snack_bar = ft.SnackBar(ft.Text("Provide a Hugging Face URL or ORG/REPO"))
-            page.snack_bar.open = True
+            page.show_dialog(ft.SnackBar(ft.Text("Provide a Hugging Face URL or ORG/REPO")))
             page.update()
             return
 
@@ -128,8 +127,7 @@ def get_models_tab_content(page: ft.Page):
                 env=env,
             )
         except Exception as ex:
-            page.snack_bar = ft.SnackBar(ft.Text(f"Failed to start job: {ex}"))
-            page.snack_bar.open = True
+            page.show_dialog(ft.SnackBar(ft.Text(f"Failed to start job: {ex}")))
             download_btn.text = "Download Model"
             page.update()
             return
@@ -246,7 +244,7 @@ def get_models_tab_content(page: ft.Page):
             console_container,
         ], spacing=6),
         padding=15,
-        border=ft.border.all(1, ft.Colors.BLUE_GREY_300),
+        border=ft.Border.all(1, ft.Colors.BLUE_GREY_300),
         border_radius=8,
         bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE)
     )
@@ -326,8 +324,8 @@ def get_models_tab_content(page: ft.Page):
         ),
         height=260,
         expand=True,
-        margin=ft.margin.only(top=10),
-        border=ft.border.all(1, ft.Colors.BLUE_GREY_200),
+        margin=ft.Margin.only(top=10),
+        border=ft.Border.all(1, ft.Colors.BLUE_GREY_200),
         border_radius=6,
         padding=8,
     )
@@ -399,7 +397,7 @@ def get_models_tab_content(page: ft.Page):
                 height=30,
                 bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if sort_mode == "name" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                 border_radius=4,
-                padding=ft.padding.all(0),
+                padding=ft.Padding.all(0),
                 on_click=toggle_name_sort,
             ),
             ft.Container(
@@ -420,7 +418,7 @@ def get_models_tab_content(page: ft.Page):
                 height=30,
                 bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if sort_mode == "size" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                 border_radius=4,
-                padding=ft.padding.all(0),
+                padding=ft.Padding.all(0),
                 on_click=toggle_size_sort,
             ),
             ft.Container(
@@ -441,7 +439,7 @@ def get_models_tab_content(page: ft.Page):
                 height=30,
                 bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if sort_mode == "date" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                 border_radius=4,
-                padding=ft.padding.all(0),
+                padding=ft.Padding.all(0),
                 on_click=toggle_date_sort,
             ),
         ], alignment=ft.MainAxisAlignment.START, spacing=10)
@@ -483,7 +481,7 @@ def get_models_tab_content(page: ft.Page):
             pass
 
     # Build models container with top-right refresh button
-    refresh_btn_top = ft.ElevatedButton(
+    refresh_btn_top = ft.Button(
         "Refresh",
         icon=ft.Icons.REFRESH,
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=3)),
@@ -501,7 +499,7 @@ def get_models_tab_content(page: ft.Page):
             list_container,
         ], spacing=5, expand=True),
         padding=15,
-        border=ft.border.all(1, ft.Colors.BLUE_GREY_300),
+        border=ft.Border.all(1, ft.Colors.BLUE_GREY_300),
         border_radius=8,
         bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
         expand=60,
@@ -532,8 +530,8 @@ def get_models_tab_content(page: ft.Page):
         ),
         height=260,
         expand=True,
-        margin=ft.margin.only(top=10),
-        border=ft.border.all(1, ft.Colors.BLUE_GREY_200),
+        margin=ft.Margin.only(top=10),
+        border=ft.Border.all(1, ft.Colors.BLUE_GREY_200),
         border_radius=6,
         padding=8,
     )
@@ -612,7 +610,7 @@ def get_models_tab_content(page: ft.Page):
                 height=30,
                 bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if curated_sort_mode == "name" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                 border_radius=4,
-                padding=ft.padding.symmetric(horizontal=10, vertical=5),
+                padding=ft.Padding.symmetric(horizontal=10, vertical=5),
                 on_click=toggle_curated_name_sort,
             ),
             ft.Container(
@@ -633,14 +631,14 @@ def get_models_tab_content(page: ft.Page):
                 height=30,
                 bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.BLUE_900) if curated_sort_mode == "size" else ft.Colors.with_opacity(0.2, ft.Colors.GREY_800),
                 border_radius=4,
-                padding=ft.padding.all(0),
+                padding=ft.Padding.all(0),
                 on_click=toggle_curated_size_sort,
             ),
             ft.Container(
                 content=ft.Text("Exists", size=13, weight=ft.FontWeight.BOLD, color=ft.Colors.GREY_300),
                 width=60,
                 height=30,
-                alignment=ft.alignment.center,
+                alignment=ft.Alignment.CENTER,
             ),
         ], alignment=ft.MainAxisAlignment.START, spacing=10)
 
@@ -651,8 +649,7 @@ def get_models_tab_content(page: ft.Page):
             # Do not start if another job is running
             if current_proc is not None and current_proc.poll() is None:
                 try:
-                    page.snack_bar = ft.SnackBar(ft.Text("Another job is running. Cancel it first."))
-                    page.snack_bar.open = True
+                    page.show_dialog(ft.SnackBar(ft.Text("Another job is running. Cancel it first.")))
                     page.update()
                 except Exception:
                     pass
@@ -717,8 +714,7 @@ def get_models_tab_content(page: ft.Page):
                 )
             except Exception as ex:
                 try:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Failed to start job: {ex}"))
-                    page.snack_bar.open = True
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Failed to start job: {ex}")))
                     page.update()
                 except Exception:
                     pass
@@ -820,7 +816,7 @@ def get_models_tab_content(page: ft.Page):
                         mouse_cursor=ft.MouseCursor.CLICK,
                     ),
                     width=60,
-                    alignment=ft.alignment.center,
+                    alignment=ft.Alignment.CENTER,
                     tooltip="Right-click to re-download missing files",
                 )
             else:
@@ -834,7 +830,7 @@ def get_models_tab_content(page: ft.Page):
                         on_click=(lambda e, m=name: start_curated_download(m)),
                     ),
                     width=60,
-                    alignment=ft.alignment.center,
+                    alignment=ft.Alignment.CENTER,
                 )
 
             row = ft.Row([
@@ -856,7 +852,7 @@ def get_models_tab_content(page: ft.Page):
         except Exception:
             pass
 
-    curated_refresh_btn_top = ft.ElevatedButton(
+    curated_refresh_btn_top = ft.Button(
         "Refresh",
         icon=ft.Icons.REFRESH,
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=3)),
@@ -873,7 +869,7 @@ def get_models_tab_content(page: ft.Page):
             curated_list_container,
         ], spacing=5, expand=True),
         padding=15,
-        border=ft.border.all(1, ft.Colors.BLUE_GREY_300),
+        border=ft.Border.all(1, ft.Colors.BLUE_GREY_300),
         border_radius=8,
         bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
         expand=40,
@@ -897,5 +893,5 @@ def get_models_tab_content(page: ft.Page):
             scroll=ft.ScrollMode.AUTO,
         ),
         expand=True,
-        padding=ft.padding.all(10)
+        padding=ft.Padding.all(10)
     )

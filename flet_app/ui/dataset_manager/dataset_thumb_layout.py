@@ -58,9 +58,13 @@ def set_thumbnail_selection_state(thumbnail_container: ft.Container, is_selected
         checkbox.opacity = 1 if is_selected else 0 # Update opacity based on selection
         thumbnail_container.bgcolor = ft.Colors.with_opacity(0.3, ft.Colors.BLUE_100) if is_selected else ft.Colors.TRANSPARENT
         
-        if thumbnail_container.page:
-            thumbnail_container.update()
-            checkbox.update()
+        try:
+            if thumbnail_container.page:
+                thumbnail_container.update()
+                checkbox.update()
+        except RuntimeError:
+            # Not attached to a page yet (called while building the grid).
+            pass
 
 def create_thumbnail_container(
     page_ctx: ft.Page,
@@ -129,12 +133,11 @@ def create_thumbnail_container(
             encoded_thumbnail = None
 
     image_control = ft.Image(
-        src=None if encoded_thumbnail else thumb_path.replace("\\", "/"),
-        src_base64=encoded_thumbnail,
+        src=encoded_thumbnail if encoded_thumbnail else thumb_path.replace("\\", "/"),
         width=settings.THUMB_TARGET_W,
         height=settings.THUMB_TARGET_H,
-        fit=ft.ImageFit.COVER,
-        border_radius=ft.border_radius.all(5)
+        fit=ft.BoxFit.COVER,
+        border_radius=ft.BorderRadius.all(5)
     )
 
     # Transparent overlay for larger click area (bottom half of thumbnail)
@@ -208,8 +211,8 @@ def create_thumbnail_container(
         width=settings.THUMB_TARGET_W + 10,
         height=settings.THUMB_TARGET_H + 50,  # Increased height for 3 rows
         padding=5,
-        border=ft.border.all(1, ft.Colors.OUTLINE),
-        border_radius=ft.border_radius.all(5),
+        border=ft.Border.all(1, ft.Colors.OUTLINE),
+        border_radius=ft.BorderRadius.all(5),
         bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.GREEN_ACCENT_700) if is_selected_initially else ft.Colors.TRANSPARENT
     )
 

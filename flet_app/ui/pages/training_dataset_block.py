@@ -328,15 +328,15 @@ def build_training_dataset_page_content(extra_right_controls=None):
                         pass
             except Exception:
                 pass
-        dataset_dropdown.on_change = on_dataset_change
+        dataset_dropdown.on_select = on_dataset_change
         update_button = ft.IconButton(
             icon=ft.Icons.REFRESH,
             tooltip="Update dataset list",
             on_click=lambda e: reload_current_dataset(),
-            style=ft.ButtonStyle(padding=ft.padding.symmetric(horizontal=0, vertical=0)),
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=0, vertical=0)),
             icon_size=22
         )
-        update_btn_container = ft.Container(update_button, alignment=ft.alignment.center_left, width=36)
+        update_btn_container = ft.Container(update_button, alignment=ft.Alignment.CENTER_LEFT, width=36)
         if not hasattr(build_controls, "num_workers"):
             build_controls.num_workers = 1
         if not hasattr(build_controls, "num_repeats"):
@@ -394,7 +394,7 @@ def build_training_dataset_page_content(extra_right_controls=None):
                 scroll=ft.ScrollMode.ADAPTIVE,
             ),
         ], spacing=10, alignment=ft.MainAxisAlignment.START)
-        return ft.Container(content=row, padding=ft.padding.only(left=30, right=8, top=8, bottom=8))
+        return ft.Container(content=row, padding=ft.Padding.only(left=30, right=8, top=8, bottom=8))
 
     def update_summary_row(force_summary_refresh: bool = False):
         """
@@ -467,10 +467,10 @@ def build_training_dataset_page_content(extra_right_controls=None):
                         with open(summary_path, "rb") as image_file:
                             encoded_string = base64.b64encode(image_file.read()).decode("utf-8")
                         summary_img_container.content = ft.Image(
-                            src_base64=encoded_string,
+                            src=encoded_string,
                             width=settings.COLLAGE_WIDTH - 2,
                             height=settings.COLLAGE_HEIGHT,
-                            fit=ft.ImageFit.CONTAIN
+                            fit=ft.BoxFit.CONTAIN
                         )
                     except Exception as e:
                         summary_text_column.controls.append(ft.Text(f"Error loading summary image: {e}", size=12))
@@ -506,7 +506,7 @@ def build_training_dataset_page_content(extra_right_controls=None):
     # Keep original size for primary button; no scaling
 
     bottom_actions_row = ft.Row(bottom_right_controls, alignment=ft.MainAxisAlignment.END, spacing=6)
-    bottom_actions_container = ft.Container(content=bottom_actions_row, expand=True, padding=ft.padding.only(right=8))
+    bottom_actions_container = ft.Container(content=bottom_actions_row, expand=True, padding=ft.Padding.only(right=8))
 
     content_column = ft.Column(
         ref=content_column_ref,
@@ -922,10 +922,10 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                     with open(summary_path, "rb") as image_file:
                         encoded_string = base64.b64encode(image_file.read()).decode("utf-8")
                     summary_img_container.content = ft.Image(
-                        src_base64=encoded_string,
+                        src=encoded_string,
                         width=compact_width - 2,
                         height=compact_height,
-                        fit=ft.ImageFit.CONTAIN
+                        fit=ft.BoxFit.CONTAIN
                     )
                 except Exception:
                     if summary_text_column:
@@ -1026,7 +1026,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
             update_frame_stride_visibility()
             read_num_repeats_from_dataset_toml(selected_dataset["value"])
 
-        dataset_dropdown.on_change = on_dataset_change
+        dataset_dropdown.on_select = on_dataset_change
 
         def on_clear_click(e):
             selected_dataset["value"] = None
@@ -1491,7 +1491,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                 width=compact_width,
                 height=compact_height,
                 bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.GREY_800),
-                border_radius=ft.border_radius.all(5),
+                border_radius=ft.BorderRadius.all(5),
             ),
             # Summary row with text info (left, col=7) and num_repeats (right, col=5)
             ft.Row(
@@ -1519,7 +1519,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                                 height=36,  # Fix height to reduce vertical size
                                 text_size=11,
                                 label_style=ft.TextStyle(size=10),
-                                content_padding=ft.padding.symmetric(horizontal=6, vertical=2),
+                                content_padding=ft.Padding.symmetric(horizontal=6, vertical=2),
                                 fill_color=ft.Colors.GREY_900,
                                 filled=True,
                                 visible=False,  # Hidden by default
@@ -1554,7 +1554,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                         label_style=ft.TextStyle(size=10),
                         scale=0.75,
                         visible=False,  # Hidden by default
-                        on_change=lambda e: on_frame_extraction_change(e),
+                        on_select=lambda e: on_frame_extraction_change(e),
                     ),
                 ],
                 visible=False,  # Row is hidden by default

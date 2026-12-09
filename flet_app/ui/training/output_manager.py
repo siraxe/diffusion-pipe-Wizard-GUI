@@ -167,7 +167,7 @@ class ConsoleController:
             lines_added = max(1, sum(s.text.count('\n') for s in added_spans if hasattr(s, 'text')))
             top_pad = min(72, max(12, lines_added * 12))
 
-            self.anim_control.padding = ft.padding.only(top=top_pad)
+            self.anim_control.padding = ft.Padding.only(top=top_pad)
             if self.anim_control.page is not None:
                 self.anim_control.update()
             # The async sleep to reset this must be handled by the caller or an asyncio task
@@ -336,7 +336,7 @@ class LogStreamer:
                     # If animating, handle the "reset" of the padding
                     if trigger_anim and self.controller.anim_control:
                         await asyncio.sleep(0.05)
-                        self.controller.anim_control.padding = ft.padding.only(top=0)
+                        self.controller.anim_control.padding = ft.Padding.only(top=0)
                         if self.controller.anim_control.page is not None:
                             self.controller.anim_control.update()
 

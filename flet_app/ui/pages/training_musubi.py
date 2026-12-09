@@ -149,7 +149,7 @@ def get_musubi_training_settings(
                                 fill_color=ft.Colors.GREY_900,
                                 border_color=ft.Colors.BLUE_GREY_200,
                                 focused_border_color=ft.Colors.BLUE_GREY_700,
-                                content_padding=ft.padding.symmetric(vertical=10, horizontal=10),
+                                content_padding=ft.Padding.symmetric(vertical=10, horizontal=10),
                                 text_size=12,
                                 label_style=ft.TextStyle(size=12),
                                 text_style=ft.TextStyle(size=12),
@@ -162,9 +162,9 @@ def get_musubi_training_settings(
                             create_textfield("lr_warmup_steps", 50, col=3, expand=True, ref=lr_warmup_steps_ref, visible=False),
                         ], spacing=6),
                     ], spacing=6),
-                    padding=ft.padding.all(10),
-                    border=ft.border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.GREY_600)),
-                    border_radius=ft.border_radius.all(10),
+                    padding=ft.Padding.all(10),
+                    border=ft.Border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.GREY_600)),
+                    border_radius=ft.BorderRadius.all(10),
                 ),
                 # Validation section
                 *add_section_title("Validation"),
@@ -197,9 +197,9 @@ def get_musubi_training_settings(
                         create_textfield("negative_prompt", "worst quality, inconsistent motion, blurry, jittery, distorted", expand=True),
                         create_textfield("start_images", "none", expand=True),
                     ], spacing=6),
-                    padding=ft.padding.all(10),
-                    border=ft.border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.GREY_600)),
-                    border_radius=ft.border_radius.all(10),
+                    padding=ft.Padding.all(10),
+                    border=ft.Border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.GREY_600)),
+                    border_radius=ft.BorderRadius.all(10),
                 ),
             ], col=6),
 
@@ -222,7 +222,7 @@ def get_musubi_training_settings(
                             width=130
                         ),
                     ]),
-                    margin=ft.margin.only(bottom=-5)
+                    margin=ft.Margin.only(bottom=-5)
                 ),
                 ft.Divider(height=5, thickness=1),
                 ft.Container(
@@ -237,9 +237,9 @@ def get_musubi_training_settings(
                             col=3, expand=True
                         ),
                     ], spacing=6),
-                    padding=ft.padding.all(10),
-                    border=ft.border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.GREY_600)),
-                    border_radius=ft.border_radius.all(10),
+                    padding=ft.Padding.all(10),
+                    border=ft.Border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.GREY_600)),
+                    border_radius=ft.BorderRadius.all(10),
                 ),
                 ft.ExpansionTile(
                     title=ft.Text("Advanced options", size=12),
@@ -372,7 +372,7 @@ def get_musubi_training_settings(
                                     data="crepa_mode",
                                     visible=False,
                                     expand=True,
-                                    on_change=lambda e: (
+                                    on_select=lambda e: (
                                         setattr(crepa_args_ref.current, 'value',
                                             "student_block_idx=16 teacher_block_idx=32 lambda_crepa=0.1 tau=1.0 num_neighbors=2"
                                             if e.control.value == "backbone"
@@ -493,7 +493,7 @@ def get_musubi_training_settings(
                         ], spacing=6),
                         ft.Divider(height=1),
                     ],
-                    initially_expanded=False,
+                    expanded=False,
                     collapsed_shape=ft.RoundedRectangleBorder(radius=10),
                     shape=ft.RoundedRectangleBorder(radius=10),
                 ),
@@ -510,7 +510,7 @@ def get_musubi_training_settings(
             scroll=ft.ScrollMode.AUTO,
         ),
         expand=True,
-        padding=ft.padding.all(5),
+        padding=ft.Padding.all(5),
         ref=ref  # Attach the ref if provided
     )
 

@@ -1,4 +1,5 @@
 import os
+from flet_app.url_utils import launch_url
 import platform
 import subprocess
 import tempfile
@@ -73,7 +74,7 @@ def open_in_image_editor(page: ft.Page, image_path: str):
                         mime_type = mime_type or "image/png"
                         with open(image_path, "rb") as f:
                             b64 = base64.b64encode(f.read()).decode("utf-8")
-                        page.launch_url(f"data:{mime_type};base64,{b64}")
+                        launch_url(f"data:{mime_type};base64,{b64}")
                         return
                     except Exception:
                         pass

@@ -139,13 +139,13 @@ def build_context_menu(
                 if img.mode == 'RGBA':
                     img = img.convert('RGB')
                 img.save(media_path)
-                page.snack_bar = ft.SnackBar(ft.Text("Image flipped."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Image flipped.")))
                 page.update()
                 if on_refresh:
                     on_refresh()
             except Exception as ex:
                 try:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Flip failed: {ex}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Flip failed: {ex}")))
                     page.update()
                 except Exception:
                     pass
@@ -158,13 +158,13 @@ def build_context_menu(
                 if img.mode == 'RGBA':
                     img = img.convert('RGB')
                 img.save(media_path)
-                page.snack_bar = ft.SnackBar(ft.Text("Image rotated +90."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Image rotated +90.")))
                 page.update()
                 if on_refresh:
                     on_refresh()
             except Exception as ex:
                 try:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Rotate +90 failed: {ex}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Rotate +90 failed: {ex}")))
                     page.update()
                 except Exception:
                     pass
@@ -177,13 +177,13 @@ def build_context_menu(
                 if img.mode == 'RGBA':
                     img = img.convert('RGB')
                 img.save(media_path)
-                page.snack_bar = ft.SnackBar(ft.Text("Image rotated -90."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Image rotated -90.")))
                 page.update()
                 if on_refresh:
                     on_refresh()
             except Exception as ex:
                 try:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Rotate -90 failed: {ex}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Rotate -90 failed: {ex}")))
                     page.update()
                 except Exception:
                     pass
@@ -196,15 +196,15 @@ def build_context_menu(
             if success and temp_out and os.path.exists(temp_out):
                 try:
                     shutil.move(temp_out, media_path)
-                    page.snack_bar = ft.SnackBar(ft.Text(msg or "Video flipped."), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(msg or "Video flipped.")))
                     page.update()
                     if on_refresh:
                         on_refresh()
                 except Exception as ex:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Finalize flip failed: {ex}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Finalize flip failed: {ex}")))
                     page.update()
             else:
-                page.snack_bar = ft.SnackBar(ft.Text(msg or "Flip failed."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(msg or "Flip failed.")))
                 page.update()
 
         def rot_p_cb(ev):
@@ -213,15 +213,15 @@ def build_context_menu(
             if success and temp_out and os.path.exists(temp_out):
                 try:
                     shutil.move(temp_out, media_path)
-                    page.snack_bar = ft.SnackBar(ft.Text(msg or "+90 applied."), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(msg or "+90 applied.")))
                     page.update()
                     if on_refresh:
                         on_refresh()
                 except Exception as ex:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Finalize rotate +90 failed: {ex}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Finalize rotate +90 failed: {ex}")))
                     page.update()
             else:
-                page.snack_bar = ft.SnackBar(ft.Text(msg or "Rotate +90 failed."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(msg or "Rotate +90 failed.")))
                 page.update()
 
         def rot_m_cb(ev):
@@ -230,15 +230,15 @@ def build_context_menu(
             if success and temp_out and os.path.exists(temp_out):
                 try:
                     shutil.move(temp_out, media_path)
-                    page.snack_bar = ft.SnackBar(ft.Text(msg or "-90 applied."), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(msg or "-90 applied.")))
                     page.update()
                     if on_refresh:
                         on_refresh()
                 except Exception as ex:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Finalize rotate -90 failed: {ex}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Finalize rotate -90 failed: {ex}")))
                     page.update()
             else:
-                page.snack_bar = ft.SnackBar(ft.Text(msg or "Rotate -90 failed."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(msg or "Rotate -90 failed.")))
                 page.update()
 
         def rev_cb(ev):
@@ -247,15 +247,15 @@ def build_context_menu(
             if success and temp_out and os.path.exists(temp_out):
                 try:
                     shutil.move(temp_out, media_path)
-                    page.snack_bar = ft.SnackBar(ft.Text(msg or "Reversed."), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(msg or "Reversed.")))
                     page.update()
                     if on_refresh:
                         on_refresh()
                 except Exception as ex:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Finalize reverse failed: {ex}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Finalize reverse failed: {ex}")))
                     page.update()
             else:
-                page.snack_bar = ft.SnackBar(ft.Text(msg or "Reverse failed."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(msg or "Reverse failed.")))
                 page.update()
 
     # Create rename text field and button
@@ -289,7 +289,7 @@ def build_context_menu(
         except Exception:
             pass
 
-        page.snack_bar = ft.SnackBar(ft.Text(msg), open=True)
+        page.show_dialog(ft.SnackBar(ft.Text(msg)))
         page.update()
 
         if success and on_refresh:
@@ -310,8 +310,8 @@ def build_context_menu(
     return ft.Container(
         content=menu_col,
         bgcolor=ft.Colors.SURFACE,
-        border=ft.border.all(1, ft.Colors.OUTLINE),
-        border_radius=ft.border_radius.all(8),
+        border=ft.Border.all(1, ft.Colors.OUTLINE),
+        border_radius=ft.BorderRadius.all(8),
         padding=6,
         visible=False,
     )

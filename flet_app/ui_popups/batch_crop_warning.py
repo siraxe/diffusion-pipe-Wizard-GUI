@@ -22,7 +22,7 @@ class BatchCropWarningDialog(PopupDialogBase):
         self.dialog_content_container.content = ft.Column([
             content,
             ft.Row([
-                ft.ElevatedButton(
+                ft.Button(
                     "Crop",
                     on_click=self._handle_confirm,
                     style=BTN_STYLE2_RED
@@ -51,6 +51,6 @@ def show_batch_crop_warning_dialog(page: ft.Page, on_confirm):
         dialog_container_in_stack.top = None # Remove fixed top offset
         dialog_container_in_stack.left = None # Remove fixed left offset
         dialog_container_in_stack.right = None # Remove fixed right offset
-        dialog_container_in_stack.alignment = ft.alignment.center # Center vertically and horizontally
+        dialog_container_in_stack.alignment = ft.Alignment.CENTER # Center vertically and horizontally
         dialog_container_in_stack.expand = True # Ensure it expands to allow centering
     dialog.show_dialog()

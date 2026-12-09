@@ -31,11 +31,10 @@ def make_image_control(path: str, width: int, height: int, page: Optional[ft.Pag
             encoded = None
 
     return ft.Image(
-        src=src,
-        src_base64=encoded,
+        src=encoded if encoded else src,
         width=width,
         height=height,
-        fit=ft.ImageFit.CONTAIN,
+        fit=ft.BoxFit.CONTAIN,
     )
 
 
@@ -95,7 +94,7 @@ def make_video_control(path: str, width: int, height: int, page: Optional[ft.Pag
         # Fallback: show a message if video control cannot be imported
         return ft.Container(
             content=ft.Text("flet_video module not available"),
-            alignment=ft.alignment.center,
+            alignment=ft.Alignment.CENTER,
             width=width,
             height=height,
         )
@@ -108,7 +107,7 @@ def make_video_control(path: str, width: int, height: int, page: Optional[ft.Pag
     except Exception as e:
         return ft.Container(
             content=ft.Text(f"Failed to create video: {e}"),
-            alignment=ft.alignment.center,
+            alignment=ft.Alignment.CENTER,
             width=width,
             height=height,
         )
@@ -125,14 +124,14 @@ def make_video_control(path: str, width: int, height: int, page: Optional[ft.Pag
             width=width,
             height=height,
             expand=False,
-            show_controls=False,
+            controls=None,
             fill_color=ft.Colors.BLACK,
         )
         return video_player
     except Exception as e:
         return ft.Container(
             content=ft.Text(f"Failed to create video player: {e}"),
-            alignment=ft.alignment.center,
+            alignment=ft.Alignment.CENTER,
             width=width,
             height=height,
         )
@@ -156,8 +155,8 @@ def make_video_preview_control(path: str, width: int, height: int) -> ft.Image:
         encoded = None
 
     if encoded:
-        return ft.Image(src=None, src_base64=encoded, width=width, height=height, fit=ft.ImageFit.CONTAIN)
+        return ft.Image(src=encoded, width=width, height=height, fit=ft.BoxFit.CONTAIN)
     else:
-        return ft.Image(src=None, src_base64=None, width=width, height=height, fit=ft.ImageFit.CONTAIN)
+        return ft.Image(src=None, width=width, height=height, fit=ft.BoxFit.CONTAIN)
 
 

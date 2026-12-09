@@ -1,4 +1,5 @@
 import flet as ft
+from flet_app.url_utils import launch_url
 import os
 import json
 import asyncio
@@ -81,8 +82,8 @@ dataset_sort_controls_container: ft.Container | None = None
 # References to controls created in dataset_tab_layout that need external access
 dataset_dropdown_control_ref = ft.Ref[ft.Dropdown]()
 dataset_dropdown_disabled_by_refresh = False
-dataset_add_captions_button_ref = ft.Ref[ft.ElevatedButton]()
-dataset_delete_captions_button_ref = ft.Ref[ft.ElevatedButton]()
+dataset_add_captions_button_ref = ft.Ref[ft.Button]()
+dataset_delete_captions_button_ref = ft.Ref[ft.Button]()
 caption_model_dropdown_ref = ft.Ref[ft.Dropdown]()
 captions_checkbox_ref = ft.Ref[ft.Checkbox]() # 8-bit for LLaVA
 hf_checkbox_ref = ft.Ref[ft.Checkbox]() # HF backend for Qwen
@@ -428,15 +429,15 @@ def create_abc_action_container(show_config_button=None):
 
                     # Show success message
                     if duplicated_count > 0:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text(f"Duplicated {duplicated_count} item(s)"),
                             open=True
-                        )
+                        ))
                     else:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text("No items duplicated"),
                             open=True
-                        )
+                        ))
 
                     # Replace selection with duplicated items (keeps icons visible)
                     page_selected_set.clear()
@@ -459,10 +460,10 @@ def create_abc_action_container(show_config_button=None):
         except Exception as ex:
             print(f"Error in duplicate click: {ex}")
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Error: {str(ex)}"),
                     open=True
-                )
+                ))
                 e.page.update()
 
     def on_delete_click(e):
@@ -526,15 +527,15 @@ def create_abc_action_container(show_config_button=None):
 
                     # Show success message
                     if deleted_count > 0:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text(f"Deleted {deleted_count} item(s)"),
                             open=True
-                        )
+                        ))
                     else:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text("No items deleted"),
                             open=True
-                        )
+                        ))
 
                     # Clear selections and refresh thumbnails
                     page_selected_set.clear()
@@ -554,10 +555,10 @@ def create_abc_action_container(show_config_button=None):
         except Exception as ex:
             print(f"Error in delete click: {ex}")
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Error: {str(ex)}"),
                     open=True
-                )
+                ))
                 e.page.update()
 
     def on_download_click(e):
@@ -634,26 +635,25 @@ def create_abc_action_container(show_config_button=None):
                             download_url = f"http://localhost:8550/output/{static_zip_name}"
 
                             # Show download link
-                            e.page.snack_bar = ft.SnackBar(
+                            e.page.show_dialog(ft.SnackBar(
                                 content=ft.Row([
                                     ft.Text(f"Created zip with {items_count} item(s)"),
-                                    ft.ElevatedButton(
+                                    ft.Button(
                                         "Download",
                                         icon=ft.Icons.DOWNLOAD,
-                                        on_click=lambda _: e.page.launch_url(download_url),
+                                        on_click=lambda _: launch_url(download_url),
                                         style=ft.ButtonStyle(
                                             bgcolor=ft.Colors.BLUE_600,
                                             color=ft.Colors.WHITE
                                         )
                                     )
                                 ], spacing=10),
-                                open=True
-                            )
+                            ))
                     else:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text("No items to download"),
                             open=True
-                        )
+                        ))
 
                     # Clean up zip file after 5 minutes (background task)
                     import threading
@@ -672,10 +672,10 @@ def create_abc_action_container(show_config_button=None):
         except Exception as ex:
             print(f"Error in download click: {ex}")
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Error: {str(ex)}"),
                     open=True
-                )
+                ))
                 e.page.update()
 
     # Create button icons column with visibility control
@@ -716,11 +716,11 @@ def create_abc_action_container(show_config_button=None):
 
     abc_action_container = ft.Container(
         content=container_content,
-        padding=ft.padding.all(5),
+        padding=ft.Padding.all(5),
         width=50,  # Fixed width to prevent layout jumping
         bgcolor=ft.Colors.with_opacity(0.9, ft.Colors.SURFACE),
         border_radius=8,
-        border=ft.border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.OUTLINE)),
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.OUTLINE)),
     )
 
     return abc_action_container
@@ -746,7 +746,7 @@ def create_sort_controls_container():
 
     dataset_sort_controls_container = ft.Container(
         content=sort_dropdown,
-        padding=ft.padding.only(left=0, right=0),
+        padding=ft.Padding.only(left=0, right=0),
         border=None,
         bgcolor=ft.Colors.TRANSPARENT,
         top=0,
@@ -832,7 +832,7 @@ def on_main_tab_change(e):
 async def on_dataset_dropdown_change(
     ev: ft.ControlEvent,
     thumbnails_grid_control: ft.GridView,
-    dataset_delete_captions_button_control: ft.ElevatedButton,
+    dataset_delete_captions_button_control: ft.Button,
     bucket_size_textfield_control: ft.TextField,
     trigger_word_textfield_control: ft.TextField
 ):
@@ -1057,7 +1057,7 @@ def update_dataset_dropdown(
     p_page: ft.Page | None,
     current_dataset_dropdown: ft.Dropdown,
     current_thumbnails_grid: ft.GridView,
-    delete_button: ft.ElevatedButton
+    delete_button: ft.Button
 ):
     # Clear selections when updating dataset list
     if p_page:
@@ -1093,15 +1093,14 @@ def update_dataset_dropdown(
         current_dataset_dropdown.update()
 
     if p_page:
-        p_page.snack_bar = ft.SnackBar(ft.Text("Dataset list updated! Select a dataset."))
-        p_page.snack_bar.open = True
+        p_page.show_dialog(ft.SnackBar(ft.Text("Dataset list updated! Select a dataset.")))
 
 def reload_current_dataset(
     p_page: ft.Page | None,
     current_dataset_dropdown: ft.Dropdown,
     current_thumbnails_grid: ft.GridView,
-    add_button: ft.ElevatedButton,
-    delete_button: ft.ElevatedButton
+    add_button: ft.Button,
+    delete_button: ft.Button
 ):
     if processed_output_field.page:
         processed_output_field.visible = False
@@ -1159,8 +1158,7 @@ def reload_current_dataset(
          pass
 
     if p_page:
-        p_page.snack_bar = ft.SnackBar(ft.Text(snack_bar_text))
-        p_page.snack_bar.open = True
+        p_page.show_dialog(ft.SnackBar(ft.Text(snack_bar_text)))
         p_page.update()
 
 # ======================================================================================
@@ -1191,7 +1189,7 @@ def _create_global_controls():
     bucket_size_textfield.on_change = lambda e: e.page.run_task(on_bucket_or_model_change, e, selected_dataset, bucket_size_textfield, None, trigger_word_textfield)
     trigger_word_textfield.on_change = lambda e: e.page.run_task(on_bucket_or_model_change, e, selected_dataset, bucket_size_textfield, None, trigger_word_textfield)
 
-def _build_dataset_creation_section(dataset_name_textfield: ft.TextField, add_dataset_button: ft.ElevatedButton):
+def _build_dataset_creation_section(dataset_name_textfield: ft.TextField, add_dataset_button: ft.Button):
     """Build the section for creating new datasets"""
     return ft.Column([
         ft.Container(height=5),  # Reduced spacing
@@ -1208,7 +1206,7 @@ def _build_dataset_selection_section(dataset_dropdown_control: ft.Dropdown, upda
         ft.Container(height=10),
         ft.Row([
             ft.Container(content=dataset_dropdown_control, expand=True, width=160),
-            ft.Container(content=update_button_control, alignment=ft.alignment.center_right, width=40),
+            ft.Container(content=update_button_control, alignment=ft.Alignment.CENTER_RIGHT, width=40),
         ], expand=True),
         ft.Container(height=3),
         ft.Divider(),
@@ -1220,8 +1218,8 @@ def _build_captioning_section(
     custom_model_path_textfield: ft.TextField,
     cap_command_textfield: ft.TextField,
     max_tokens_textfield: ft.TextField,
-    dataset_add_captions_button_control: ft.ElevatedButton,
-    dataset_delete_captions_button_control: ft.ElevatedButton,
+    dataset_add_captions_button_control: ft.Button,
+    dataset_delete_captions_button_control: ft.Button,
     joy_prompt_container: ft.Container,):
     return build_expansion_tile(
         title="1. Captions",
@@ -1287,9 +1285,9 @@ def _build_latent_test_section(update_thumbnails_func):
         initially_expanded=False,
     )
 
-def _build_batch_section(change_fps_section: ft.ResponsiveRow, rename_textfield: ft.TextField, rename_files_button: ft.ElevatedButton,
-                         caption_to_txt_button: ft.ElevatedButton, caption_to_json_button: ft.ElevatedButton,
-                         fill_empty_txt_button: ft.ElevatedButton):
+def _build_batch_section(change_fps_section: ft.ResponsiveRow, rename_textfield: ft.TextField, rename_files_button: ft.Button,
+                         caption_to_txt_button: ft.Button, caption_to_json_button: ft.Button,
+                         fill_empty_txt_button: ft.Button):
     # Create slicing controls in same style as change FPS
     slice_seconds_textfield = create_textfield(
         "seconds",
@@ -1322,9 +1320,9 @@ def _build_batch_section(change_fps_section: ft.ResponsiveRow, rename_textfield:
 
     # Create slice section following the same pattern as change_fps_section
     slice_section = ft.ResponsiveRow([
-        ft.Container(content=slice_to_button, col=6,),
-        ft.Container(content=slice_seconds_textfield, col=4,),
-        ft.Container(content=reencode_checkbox, col=2,),
+        ft.Container(content=slice_seconds_textfield, col=5),
+        ft.Container(content=slice_to_button, col=7),
+        ft.Container(content=reencode_checkbox, col=12),
     ], spacing=5)
 
     # Create blend section with s_frames input
@@ -1350,8 +1348,8 @@ def _build_batch_section(change_fps_section: ft.ResponsiveRow, rename_textfield:
     )
 
     blend_section = ft.ResponsiveRow([
-        ft.Container(content=blend_button, col=8,),
-        ft.Container(content=s_frames_textfield, col=4,),
+        ft.Container(content=s_frames_textfield, col=5),
+        ft.Container(content=blend_button, col=7),
     ], spacing=5)
 
     return build_expansion_tile(
@@ -1367,8 +1365,8 @@ def _build_batch_section(change_fps_section: ft.ResponsiveRow, rename_textfield:
             rename_files_button,
             ft.Divider(thickness=1),
             ft.ResponsiveRow([
-                ft.Container(content=caption_to_txt_button, expand=True,col=6, alignment=ft.alignment.center),
-                ft.Container(content=caption_to_json_button, expand=True,col=6, alignment=ft.alignment.center)
+                ft.Container(content=caption_to_txt_button, expand=True,col=6, alignment=ft.Alignment.CENTER),
+                ft.Container(content=caption_to_json_button, expand=True,col=6, alignment=ft.Alignment.CENTER)
             ]),
             fill_empty_txt_button,
         ],
@@ -1389,11 +1387,13 @@ def _build_misc_section():
         "Cap",
         tooltip="Copy video captions to matching frames in frames_export folder",
         expand=True,
-        col=3,
+        col=4,
+        width=None,
         on_click=lambda e: _on_cap_click(e),
         button_style=ft.ButtonStyle(
             text_style=ft.TextStyle(size=10),
-            shape=ft.RoundedRectangleBorder(radius=3)
+            shape=ft.RoundedRectangleBorder(radius=3),
+            padding=ft.Padding.symmetric(horizontal=4)
         ),
         height=30
     )
@@ -1402,19 +1402,21 @@ def _build_misc_section():
         "Get Frame",
         tooltip="Extract frames from selected videos (saves as PNG to frames_export folder)",
         expand=True,
-        col=5,
+        col=4,
+        width=None,
         on_click=lambda e: _on_get_frame_click(e, frame_count_tf, get_frame_button),
         button_style=ft.ButtonStyle(
             text_style=ft.TextStyle(size=10),
-            shape=ft.RoundedRectangleBorder(radius=3)
+            shape=ft.RoundedRectangleBorder(radius=3),
+            padding=ft.Padding.symmetric(horizontal=4)
         ),
         height=30
     )
 
     get_frame_section = ft.ResponsiveRow([
-        ft.Container(content=cap_button, col=3,),
-        ft.Container(content=get_frame_button, col=5,),
-        ft.Container(content=frame_count_tf, col=4,),
+        ft.Container(content=cap_button, col=4),
+        ft.Container(content=get_frame_button, col=4),
+        ft.Container(content=frame_count_tf, col=4),
     ], spacing=5)
 
     # Create VACE temporal inpainting controls
@@ -1715,7 +1717,7 @@ def _on_slice_to_click(e: ft.ControlEvent, seconds_textfield: ft.TextField, reen
             mode_text = "re-encoding" if reencode_enabled else "smart stream copy"
             feedback_text = f"Processing chunking for {time_value} seconds (frame-based) ({mode_text})..."
 
-        e.page.snack_bar = ft.SnackBar(ft.Text(feedback_text), open=True)
+        e.page.show_dialog(ft.SnackBar(ft.Text(feedback_text)))
         e.page.update()
 
         # Create thumbnail update callback
@@ -1738,11 +1740,11 @@ def _on_slice_to_click(e: ft.ControlEvent, seconds_textfield: ft.TextField, reen
         e.page.run_thread(run_chunking)
 
     except ValueError:
-        e.page.snack_bar = ft.SnackBar(ft.Text("Please enter a valid number of seconds."), open=True)
+        e.page.show_dialog(ft.SnackBar(ft.Text("Please enter a valid number of seconds.")))
         e.page.update()
     except Exception as ex:
         print(f"Error in slice click: {ex}")
-        e.page.snack_bar = ft.SnackBar(ft.Text(f"Error: {str(ex)}"), open=True)
+        e.page.show_dialog(ft.SnackBar(ft.Text(f"Error: {str(ex)}")))
         e.page.update()
 
 def _on_blend_click(e: ft.ControlEvent, s_frames_textfield: ft.TextField):
@@ -1756,10 +1758,10 @@ def _on_blend_click(e: ft.ControlEvent, s_frames_textfield: ft.TextField):
         # Get selected items
         _initialize_page_state(e.page)
         if not e.page.selected_thumbnails_set or len(e.page.selected_thumbnails_set) != 2:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("Please select exactly 1 image and 1 video"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -1777,18 +1779,18 @@ def _on_blend_click(e: ft.ControlEvent, s_frames_textfield: ft.TextField):
                 video_path = item_path
 
         if not image_path or not video_path:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("Please select exactly 1 image and 1 video"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
         # Show feedback to the user
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Blend processing with {s_frames} frames..."),
             open=True
-        )
+        ))
         e.page.update()
 
         # Run the blend operation in a background thread
@@ -1798,17 +1800,17 @@ def _on_blend_click(e: ft.ControlEvent, s_frames_textfield: ft.TextField):
         e.page.run_thread(run_blend)
 
     except ValueError:
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text("Please enter a valid number for s_frames."),
             open=True
-        )
+        ))
         e.page.update()
     except Exception as ex:
         print(f"Error in blend click: {ex}")
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Error: {str(ex)}"),
             open=True
-        )
+        ))
         e.page.update()
 
 def _perform_blend_operation(page: ft.Page, image_path: str, video_path: str, s_frames: int):
@@ -1825,7 +1827,7 @@ def _perform_blend_operation(page: ft.Page, image_path: str, video_path: str, s_
         # Get video metadata
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
-            page.snack_bar = ft.SnackBar(ft.Text("Failed to open video"), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text("Failed to open video")))
             page.update()
             return
 
@@ -1838,7 +1840,7 @@ def _perform_blend_operation(page: ft.Page, image_path: str, video_path: str, s_
         # Load and resize image to match video dimensions
         img = cv2.imread(image_path)
         if img is None:
-            page.snack_bar = ft.SnackBar(ft.Text("Failed to load image"), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text("Failed to load image")))
             page.update()
             cap.release()
             return
@@ -1946,7 +1948,7 @@ def _perform_blend_operation(page: ft.Page, image_path: str, video_path: str, s_
 
         if result.returncode != 0:
             print(f"FFmpeg error: {result.stderr}")
-            page.snack_bar = ft.SnackBar(ft.Text(f"FFmpeg encoding failed"), open=True)
+            page.show_dialog(ft.SnackBar(ft.Text(f"FFmpeg encoding failed")))
             page.update()
             # Clean up temp files
             if os.path.exists(temp_video_path):
@@ -1994,10 +1996,10 @@ def _perform_blend_operation(page: ft.Page, image_path: str, video_path: str, s_
         print(f"Blend video created: {output_path}")
 
         # Show success message and refresh thumbnails
-        page.snack_bar = ft.SnackBar(
+        page.show_dialog(ft.SnackBar(
             ft.Text(f"Blend video created: {output_path.name}"),
             open=True
-        )
+        ))
         page.update()
 
         # Refresh thumbnails
@@ -2008,10 +2010,10 @@ def _perform_blend_operation(page: ft.Page, image_path: str, video_path: str, s_
         print(f"Error in blend operation: {ex}")
         import traceback
         traceback.print_exc()
-        page.snack_bar = ft.SnackBar(
+        page.show_dialog(ft.SnackBar(
             ft.Text(f"Blend error: {str(ex)}"),
             open=True
-        )
+        ))
         page.update()
     finally:
         # Clean up temporary frames
@@ -2022,7 +2024,7 @@ def _perform_blend_operation(page: ft.Page, image_path: str, video_path: str, s_
             except Exception as e:
                 print(f"Error cleaning up temp directory: {e}")
 
-def _on_get_frame_click(e: ft.ControlEvent, frame_count_tf: ft.TextField, button: ft.ElevatedButton):
+def _on_get_frame_click(e: ft.ControlEvent, frame_count_tf: ft.TextField, button: ft.Button):
     """Handle Get Frame button click - extracts frames from videos based on count"""
     import threading
 
@@ -2033,7 +2035,7 @@ def _on_get_frame_click(e: ft.ControlEvent, frame_count_tf: ft.TextField, button
         button.text = "Get Frame"
         button.tooltip = "Extract frames from selected videos (saves as PNG to frames_export folder)"
         button.update()
-        e.page.snack_bar = ft.SnackBar(ft.Text("Frame extraction stopped"), open=True)
+        e.page.show_dialog(ft.SnackBar(ft.Text("Frame extraction stopped")))
         e.page.update()
         return
 
@@ -2072,10 +2074,10 @@ def _on_get_frame_click(e: ft.ControlEvent, frame_count_tf: ft.TextField, button
                 print(f"Processing {len(selected_videos)} selected videos")
 
             if not selected_videos:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text("No videos found to process"),
                     open=True
-                )
+                ))
                 e.page.update()
                 return
 
@@ -2112,25 +2114,25 @@ def _on_get_frame_click(e: ft.ControlEvent, frame_count_tf: ft.TextField, button
             # Final status
             was_cancelled = gpu_extract.is_cancelled()
             if was_cancelled:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Extraction stopped - {total_frames_extracted} frames extracted"),
                     open=True
-                )
+                ))
             elif total_processed > 0:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Extracted {total_frames_extracted} frames from {total_processed} video(s) to frames_export/"),
                     open=True
-                )
+                ))
             e.page.update()
 
         except Exception as ex:
             print(f"Error in get frame: {ex}")
             import traceback
             traceback.print_exc()
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text(f"Error: {str(ex)}"),
                 open=True
-            )
+            ))
             e.page.update()
         finally:
             # Reset button state
@@ -2171,10 +2173,10 @@ def _on_create_first_frame_control_click(e: ft.ControlEvent):
             print(f"Processing {len(selected_videos)} selected videos")
 
         if not selected_videos:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No videos found to process"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -2298,10 +2300,10 @@ def _on_create_first_frame_control_click(e: ft.ControlEvent):
 
                 # Update progress
                 progress = (i + 1) / total_videos
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Processing {i+1}/{total_videos}: {result.get('video', 'Unknown')} - {result.get('status', 'unknown')}"),
                     open=True
-                )
+                ))
                 e.page.update()
 
             # Final summary
@@ -2311,7 +2313,7 @@ def _on_create_first_frame_control_click(e: ft.ControlEvent):
             print(f"Processing complete: {success_count} success, {skipped_count} skipped, {error_count} errors")
 
             summary = f"Done! Created: {success_count}, Skipped: {skipped_count}, Errors: {error_count}"
-            e.page.snack_bar = ft.SnackBar(ft.Text(summary), open=True)
+            e.page.show_dialog(ft.SnackBar(ft.Text(summary)))
             e.page.update()
 
             # Refresh thumbnails
@@ -2325,10 +2327,10 @@ def _on_create_first_frame_control_click(e: ft.ControlEvent):
         print(f"Error in create first frame control: {ex}")
         import traceback
         traceback.print_exc()
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Error: {str(ex)}"),
             open=True
-        )
+        ))
         e.page.update()
 
 def _on_split_to_tframes_click(e: ft.ControlEvent):
@@ -2356,12 +2358,12 @@ def _on_split_to_tframes_click(e: ft.ControlEvent):
         try:
             tframe_every = float(raw_value) if raw_value else 1.0
         except ValueError:
-            e.page.snack_bar = ft.SnackBar(ft.Text("Please enter a valid tframe number."), open=True)
+            e.page.show_dialog(ft.SnackBar(ft.Text("Please enter a valid tframe number.")))
             e.page.update()
             return
 
         if tframe_every <= 0:
-            e.page.snack_bar = ft.SnackBar(ft.Text("tframe must be a positive number"), open=True)
+            e.page.show_dialog(ft.SnackBar(ft.Text("tframe must be a positive number")))
             e.page.update()
             return
 
@@ -2400,10 +2402,10 @@ def _on_split_to_tframes_click(e: ft.ControlEvent):
             print(f"Processing {len(selected_videos)} selected videos")
 
         if not selected_videos:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No videos found to process"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -2518,10 +2520,10 @@ def _on_split_to_tframes_click(e: ft.ControlEvent):
                 results.append(result)
 
                 # Update progress
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Split to tframes {i+1}/{total_videos}: {result.get('video', 'Unknown')} - {result.get('status', 'unknown')}"),
                     open=True
-                )
+                ))
                 e.page.update()
 
             # Final summary
@@ -2531,7 +2533,7 @@ def _on_split_to_tframes_click(e: ft.ControlEvent):
             print(f"Split to tframes complete: {success_count} success, {error_count} errors, {total_extracted} frames")
 
             summary = f"Done! Videos: {success_count}, Frames extracted: {total_extracted}, Errors: {error_count}"
-            e.page.snack_bar = ft.SnackBar(ft.Text(summary), open=True)
+            e.page.show_dialog(ft.SnackBar(ft.Text(summary)))
             e.page.update()
 
             # Refresh thumbnails
@@ -2545,10 +2547,10 @@ def _on_split_to_tframes_click(e: ft.ControlEvent):
         print(f"Error in split to tframes: {ex}")
         import traceback
         traceback.print_exc()
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Error: {str(ex)}"),
             open=True
-        )
+        ))
         e.page.update()
 
 def _on_trim_to_max_click(e: ft.ControlEvent):
@@ -2574,10 +2576,10 @@ def _on_trim_to_max_click(e: ft.ControlEvent):
             print(f"Processing {len(selected_videos)} selected videos")
 
         if not selected_videos:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No videos found to process"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -2609,10 +2611,10 @@ def _on_trim_to_max_click(e: ft.ControlEvent):
         print(f"Error in trim to max: {ex}")
         import traceback
         traceback.print_exc()
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Error: {str(ex)}"),
             open=True
-        )
+        ))
         e.page.update()
 
 def _on_time_remap_click(e: ft.ControlEvent):
@@ -2637,10 +2639,10 @@ def _on_time_remap_click(e: ft.ControlEvent):
             print(f"Processing {len(selected_videos)} selected videos")
 
         if not selected_videos:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No videos found to process"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -2652,10 +2654,10 @@ def _on_time_remap_click(e: ft.ControlEvent):
             print("Invalid speed value, using default: 1.2")
 
         if speed <= 0:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("Speed must be a positive number"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -2680,10 +2682,10 @@ def _on_time_remap_click(e: ft.ControlEvent):
         print(f"Error in time remap: {ex}")
         import traceback
         traceback.print_exc()
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Error: {str(ex)}"),
             open=True
-        )
+        ))
         e.page.update()
 
 def _on_pyscenedetect_click(e: ft.ControlEvent):
@@ -2709,18 +2711,18 @@ def _on_pyscenedetect_click(e: ft.ControlEvent):
             print(f"Processing {len(selected_videos)} selected videos")
 
         if not selected_videos:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No videos found to process"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
         # Show processing feedback
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Running PySceneDetect on {len(selected_videos)} video(s)..."),
             open=True
-        )
+        ))
         e.page.update()
 
         # Read UI parameters
@@ -2743,10 +2745,10 @@ def _on_pyscenedetect_click(e: ft.ControlEvent):
         print(f"Error in PySceneDetect: {ex}")
         import traceback
         traceback.print_exc()
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Error: {str(ex)}"),
             open=True
-        )
+        ))
         e.page.update()
 
 def _on_create_vace_click(e: ft.ControlEvent):
@@ -2773,10 +2775,10 @@ def _on_create_vace_click(e: ft.ControlEvent):
             print(f"Processing {len(selected_videos)} selected videos")
 
         if not selected_videos:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No videos found to process"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -2856,10 +2858,10 @@ def _on_create_vace_click(e: ft.ControlEvent):
         print(f"Error in create VACE: {ex}")
         import traceback
         traceback.print_exc()
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Error: {str(ex)}"),
             open=True
-        )
+        ))
         e.page.update()
 
 def _on_cap_click(e: ft.ControlEvent):
@@ -2887,10 +2889,10 @@ def _on_cap_click(e: ft.ControlEvent):
             print(f"Processing {len(selected_videos)} selected videos")
 
         if not selected_videos:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No videos found to process"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -2899,20 +2901,20 @@ def _on_cap_click(e: ft.ControlEvent):
         frames_export_dir = video_dir / "frames_export"
 
         if not frames_export_dir.exists():
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("frames_export folder not found. Run 'Get Frame' first."),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
         # Get all frame files in frames_export
         frame_files = list(frames_export_dir.glob("*.png"))
         if not frame_files:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No frames found in frames_export folder"),
                 open=True
-            )
+            ))
             e.page.update()
             return
 
@@ -2963,26 +2965,26 @@ def _on_cap_click(e: ft.ControlEvent):
 
         # Final status
         if total_copied > 0:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text(f"Copied captions for {total_copied} frame(s) from {videos_processed} video(s)"),
                 open=True
-            )
+            ))
             e.page.update()
         else:
-            e.page.snack_bar = ft.SnackBar(
+            e.page.show_dialog(ft.SnackBar(
                 ft.Text("No matching frames found or no captions to copy"),
                 open=True
-            )
+            ))
             e.page.update()
 
     except Exception as ex:
         print(f"Error in cap: {ex}")
         import traceback
         traceback.print_exc()
-        e.page.snack_bar = ft.SnackBar(
+        e.page.show_dialog(ft.SnackBar(
             ft.Text(f"Error: {str(ex)}"),
             open=True
-        )
+        ))
         e.page.update()
 
 # ======================================================================================
@@ -3026,7 +3028,7 @@ def dataset_tab_layout(page=None):
         spacing=7, run_spacing=7, controls=[], expand=True
     )
 
-    dataset_dropdown_control.on_change = lambda ev: ev.page.run_task(
+    dataset_dropdown_control.on_select = lambda ev: ev.page.run_task(
         on_dataset_dropdown_change,
         ev,
         thumbnails_grid_control,
@@ -3039,7 +3041,7 @@ def dataset_tab_layout(page=None):
         ref=refresh_button_ref,
         icon=ft.Icons.REFRESH,
         tooltip="Update dataset list and refresh thumbnails",
-        style=ft.ButtonStyle(padding=ft.padding.symmetric(horizontal=8)),
+        style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=8)),
         icon_size=20,
         disabled=thumbnails_refresh_in_progress,
         on_click=lambda e: e.page.run_task(update_thumbnails, e.page, thumbnails_grid_control, True)
@@ -3069,7 +3071,7 @@ def dataset_tab_layout(page=None):
         """Handle the Add Dataset button click"""
         dataset_name = dataset_name_textfield.value
         if not dataset_name or dataset_name.strip() == "":
-            e.page.snack_bar = ft.SnackBar(ft.Text("Please enter a dataset name"), open=True)
+            e.page.show_dialog(ft.SnackBar(ft.Text("Please enter a dataset name")))
             e.page.update()
             return
             
@@ -3078,7 +3080,7 @@ def dataset_tab_layout(page=None):
         
         try:
             if os.path.exists(dataset_path):
-                e.page.snack_bar = ft.SnackBar(ft.Text(f"Dataset '{dataset_name}' already exists"), open=True)
+                e.page.show_dialog(ft.SnackBar(ft.Text(f"Dataset '{dataset_name}' already exists")))
                 e.page.update()
                 return
                 
@@ -3091,11 +3093,11 @@ def dataset_tab_layout(page=None):
             selected_dataset["value"] = dataset_name
             await update_thumbnails(page_ctx=e.page, grid_control=thumbnails_grid_control)
             
-            e.page.snack_bar = ft.SnackBar(ft.Text(f"Dataset '{dataset_name}' created successfully"), open=True)
+            e.page.show_dialog(ft.SnackBar(ft.Text(f"Dataset '{dataset_name}' created successfully")))
             e.page.update()
             
         except Exception as ex:
-            e.page.snack_bar = ft.SnackBar(ft.Text(f"Error creating dataset: {str(ex)}"), open=True)
+            e.page.show_dialog(ft.SnackBar(ft.Text(f"Error creating dataset: {str(ex)}")))
             e.page.update()
 
     add_dataset_button.on_click = lambda e: e.page.run_task(on_add_dataset_click, e)
@@ -3137,12 +3139,11 @@ def dataset_tab_layout(page=None):
                     custom_model_path_textfield_ref.current.update()
         except Exception:
             pass
-    caption_model_dropdown.on_change = _on_model_change
+    caption_model_dropdown.on_select = _on_model_change
 
     captions_checkbox = ft.Checkbox(
         label="8-bit", value=True, scale=1,
         visible=False,
-        left="left",
         expand=True,
     )
     captions_checkbox_ref.current = captions_checkbox
@@ -3150,7 +3151,6 @@ def dataset_tab_layout(page=None):
     hf_checkbox = ft.Checkbox(
         label="HF", value=True, scale=1,
         visible=False,
-        left="left",
         expand=True,
     )
     hf_checkbox_ref.current = hf_checkbox
@@ -3159,8 +3159,8 @@ def dataset_tab_layout(page=None):
     captions_checkbox_container = ft.Container(
         content=ft.Column([captions_checkbox, hf_checkbox], spacing=0),
         expand=True, col=3, scale=0.8,
-        alignment=ft.alignment.bottom_center,
-        margin=ft.margin.only(top=10)
+        alignment=ft.Alignment.BOTTOM_CENTER,
+        margin=ft.Margin.only(top=10)
     )
 
     # Set initial visibility based on current dropdown value (show 8-bit for LLaVA by default)
@@ -3249,7 +3249,7 @@ def dataset_tab_layout(page=None):
         except Exception:
             pass
 
-    joy_prompt_dropdown.on_change = _on_preset_change
+    joy_prompt_dropdown.on_select = _on_preset_change
 
     # Always show preset selector (also used for video models)
     joy_prompt_container = ft.Container(
@@ -3313,9 +3313,9 @@ def dataset_tab_layout(page=None):
         height=30  # Smaller height
     )
     change_fps_section = ft.ResponsiveRow([
-        ft.Container(content=change_fps_dont_care_checkbox, col=2,),
-        ft.Container(content=change_fps_textfield, col=4,),
-        ft.Container(content=change_fps_button, col=6,),
+        ft.Container(content=change_fps_dont_care_checkbox, col=12),
+        ft.Container(content=change_fps_textfield, col=5),
+        ft.Container(content=change_fps_button, col=7),
     ], spacing=5)
 
     rename_files_button = create_styled_button(
@@ -3466,7 +3466,7 @@ def dataset_tab_layout(page=None):
             current_dataset_name = selected_dataset.get("value")
             if not current_dataset_name:
                 if e.page:
-                    e.page.snack_bar = ft.SnackBar(ft.Text("Please select a dataset first"), open=True)
+                    e.page.show_dialog(ft.SnackBar(ft.Text("Please select a dataset first")))
                     e.page.update()
                 return
             
@@ -3499,14 +3499,14 @@ def dataset_tab_layout(page=None):
                             # Generate upload URL directly to the dataset directory
                             relative_upload_path = f"{current_dataset_name}/{file.name}"
                             upload_url = e.page.get_upload_url(relative_upload_path, expires=300)  # 5-min expiry
-                            file_picker.upload([ft.FilePickerUploadFile(file.name, upload_url=upload_url)])
+                            await file_picker.upload([ft.FilePickerUploadFile(file.name, upload_url=upload_url)])
                             
                             # In web mode, the file will be uploaded directly to the dataset folder
                             # via the upload URL, so no additional move operation is needed
                             print(f"Web upload URL generated for: {file.name} -> {relative_upload_path}")
                             
                             # The upload would happen in the background, and we can update the UI after
-                            e.page.snack_bar = ft.SnackBar(ft.Text(f"Web upload initiated for {file.name}"), open=True)
+                            e.page.show_dialog(ft.SnackBar(ft.Text(f"Web upload initiated for {file.name}")))
                             e.page.update()
                         else:
                             print(f"Cannot upload web file {file.name}: no dataset selected")
@@ -3514,7 +3514,7 @@ def dataset_tab_layout(page=None):
                 except Exception as ex:
                     print(f"Error processing {file.name}: {ex}")
                     if e.page:
-                        e.page.snack_bar = ft.SnackBar(ft.Text(f"Error uploading {file.name}: {str(ex)}"), open=True)
+                        e.page.show_dialog(ft.SnackBar(ft.Text(f"Error uploading {file.name}: {str(ex)}")))
                         e.page.update()
 
             # Update thumbnails after upload for desktop files
@@ -3522,7 +3522,7 @@ def dataset_tab_layout(page=None):
             
             # Show success message for desktop files
             if e.page:
-                e.page.snack_bar = ft.SnackBar(ft.Text(f"{successful_uploads} file(s) uploaded successfully"), open=True)
+                e.page.show_dialog(ft.SnackBar(ft.Text(f"{successful_uploads} file(s) uploaded successfully")))
                 e.page.update()
 
     async def on_file_uploaded(e: ft.FilePickerUploadEvent):
@@ -3531,22 +3531,22 @@ def dataset_tab_layout(page=None):
             pending_uploads_count["value"] -= 1
             if pending_uploads_count["value"] == 0:
                 await update_thumbnails(page_ctx=e.page, grid_control=thumbnails_grid_ref.current, force_refresh=True)
-                e.page.snack_bar = ft.SnackBar(ft.Text(f"All files uploaded successfully"), open=True)
+                e.page.show_dialog(ft.SnackBar(ft.Text(f"All files uploaded successfully")))
                 e.page.update()
             else:
-                e.page.snack_bar = ft.SnackBar(ft.Text(f"{e.file_name} uploaded. {pending_uploads_count['value']} remaining."), open=True)
+                e.page.show_dialog(ft.SnackBar(ft.Text(f"{e.file_name} uploaded. {pending_uploads_count['value']} remaining.")))
                 e.page.update()
 
     file_picker = ft.FilePicker(
         on_result=lambda e: e.page.run_task(on_files_picked, e),
         on_upload=lambda e: e.page.run_task(update_thumbnails, e.page, thumbnails_grid_ref.current, True)
     )
-    if p_page:  # Use p_page instead of page
-        p_page.overlay.append(file_picker)
+    # FilePicker is a Service in flet 1.x: auto-registers with the page on
+    # construction; no overlay append needed.
     
     # Create upload button that triggers file picker
     async def open_file_picker_async(picker: ft.FilePicker):
-        picker.pick_files(
+        await picker.pick_files(
             allow_multiple=True,
             file_type=ft.FilePickerFileType.CUSTOM,
             allowed_extensions=settings.IMAGE_EXTENSIONS + settings.VIDEO_EXTENSIONS
@@ -3593,13 +3593,13 @@ def dataset_tab_layout(page=None):
                         right=0,
                         bottom=0,
                         # Use alignment to center the panel horizontally at bottom
-                        alignment=ft.alignment.center,
+                        alignment=ft.Alignment.CENTER,
                     ),
                 ], expand=True),
                 expand=True,
-                border=ft.border.all(1, ft.Colors.with_opacity(0.2, ft.Colors.GREY_400)),
+                border=ft.Border.all(1, ft.Colors.with_opacity(0.2, ft.Colors.GREY_400)),
                 border_radius=5,
-                margin=ft.margin.only(top=10),
+                margin=ft.Margin.only(top=10),
             ),
             # Right column: action buttons (Download, Duplicate, Delete) + settings cog icon
             abc_container_ref,
@@ -3609,11 +3609,11 @@ def dataset_tab_layout(page=None):
 
     lc = ft.Container(
         content=lc_content,
-        padding=ft.padding.only(top=0, right=0, left=5),
+        padding=ft.Padding.only(top=0, right=0, left=5),
     )
     rc = ft.Container(
         content=rc_content,
-        padding=ft.padding.only(top=5, left=0, right=0),
+        padding=ft.Padding.only(top=5, left=0, right=0),
         expand=True
     )
 

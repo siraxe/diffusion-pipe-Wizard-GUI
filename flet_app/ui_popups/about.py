@@ -1,4 +1,5 @@
 import flet as ft
+from flet_app.url_utils import launch_url
 
 def create_about_content(page: ft.Page) -> ft.Column:
     """Creates and returns the content for the About dialog."""
@@ -9,7 +10,7 @@ def create_about_content(page: ft.Page) -> ft.Column:
                 "https://github.com/tdrussell/diffusion-pipe",
                 selectable=True,
                 extension_set="gitHubWeb", # Keeping user's original casing
-                on_tap_link=lambda e: page.launch_url(e.data),
+                on_tap_link=lambda e: launch_url(e.data),
             ),
             ft.Divider(),
             ft.Text("This is work in progress report any major issues here:"),
@@ -17,7 +18,7 @@ def create_about_content(page: ft.Page) -> ft.Column:
                 "https://github.com/siraxe/Dpipe-Wizard-GUI",
                 selectable=True,
                 extension_set="gitHubWeb", # Keeping user's original casing
-                on_tap_link=lambda e: page.launch_url(e.data),
+                on_tap_link=lambda e: launch_url(e.data),
             ),
             ft.Divider(),
             ft.Text("Version: 0.1.0 Alpha"), # Example version
@@ -50,9 +51,7 @@ def open_about_dialog(page: ft.Page):
             ],
             actions_alignment=ft.MainAxisAlignment.END,
         )
-        page.dialog = legacy_dialog # page.dialog is the typical way to show AlertDialogs
-        legacy_dialog.open = True
-        page.update()
+        page.show_dialog(legacy_dialog)
 
 # Helper for the fallback legacy dialog
 def close_legacy_dialog(page: ft.Page, dialog_instance: ft.AlertDialog):

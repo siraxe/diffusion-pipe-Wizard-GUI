@@ -429,12 +429,12 @@ def create_data_config_panel(upload_button=None):
                 pass
 
             if e and e.page:
-                e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Saved: {out_toml_path}"), open=True)
+                e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Saved: {out_toml_path}")))
                 e.page.update()
 
         except Exception as ex:
             if e and e.page:
-                e.page.snack_bar = ft.SnackBar(content=ft.Text(f"Error saving: {ex}"), open=True)
+                e.page.show_dialog(ft.SnackBar(content=ft.Text(f"Error saving: {ex}")))
                 e.page.update()
 
     # ======================================================================================
@@ -587,10 +587,10 @@ def create_data_config_panel(upload_button=None):
     # Build the panel container with solid background (no opacity)
     panel = ft.Container(
         content=inner_content,
-        padding=ft.padding.all(8),
+        padding=ft.Padding.all(8),
         bgcolor=ft.Colors.SURFACE,
-        border=ft.border.all(1, ft.Colors.OUTLINE),
-        border_radius=ft.border_radius.all(8),
+        border=ft.Border.all(1, ft.Colors.OUTLINE),
+        border_radius=ft.BorderRadius.all(8),
     )
 
     # Create show button (cog icon, initially hidden - shown when panel is hidden)

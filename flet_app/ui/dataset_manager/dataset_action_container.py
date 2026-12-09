@@ -18,35 +18,35 @@ class DatasetActionContainer:
             content=ft.Row([
                 ft.Text("A", size=14, weight=ft.FontWeight.BOLD),
                 ft.TextButton(
-                    text="",
+                    content="",
                     icon=ft.Icons.CONTENT_COPY,
                     on_click=self.on_duplicate_click,
                     icon_color=ft.Colors.BLUE_600,
                     style=ft.ButtonStyle(
                         color=ft.Colors.BLUE_600,
-                        padding=ft.padding.symmetric(horizontal=8, vertical=4)
+                        padding=ft.Padding.symmetric(horizontal=8, vertical=4)
                     ),
                     tooltip="Duplicate selected items"
                 ),
                 ft.TextButton(
-                    text="",
+                    content="",
                     icon=ft.Icons.DELETE,
                     on_click=self.on_delete_click,
                     icon_color=ft.Colors.RED_600,
                     style=ft.ButtonStyle(
                         color=ft.Colors.RED_600,
-                        padding=ft.padding.symmetric(horizontal=8, vertical=4)
+                        padding=ft.Padding.symmetric(horizontal=8, vertical=4)
                     ),
                     tooltip="Delete selected items"
                 ),
             ], spacing=8),
             top=10,
             right=20,  # 20px offset from the right
-            padding=ft.padding.all(5),
+            padding=ft.Padding.all(5),
             visible=False,  # Initially hidden
-            bgcolor=ft.Colors.(ft.Colors.SURFACE),
+            bgcolor=ft.Colors.with_opacity(0.9, ft.Colors.SURFACE),
             border_radius=8,
-            border=ft.border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.OUTLINE)),
+            border=ft.Border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.OUTLINE)),
         )
         return self.container
 
@@ -111,15 +111,15 @@ class DatasetActionContainer:
 
                     # Show success message
                     if duplicated_count > 0:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text(f"Duplicated {duplicated_count} item(s)"),
                             open=True
-                        )
+                        ))
                     else:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text("No items duplicated"),
                             open=True
-                        )
+                        ))
 
                     # Clear selections and refresh thumbnails
                     self.selected_thumbnails_set.clear()
@@ -140,10 +140,10 @@ class DatasetActionContainer:
         except Exception as ex:
             print(f"Error in duplicate click: {ex}")
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Error: {str(ex)}"),
                     open=True
-                )
+                ))
                 e.page.update()
 
     def on_delete_click(self, e):
@@ -192,15 +192,15 @@ class DatasetActionContainer:
 
                     # Show success message
                     if deleted_count > 0:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text(f"Deleted {deleted_count} item(s)"),
                             open=True
-                        )
+                        ))
                     else:
-                        e.page.snack_bar = ft.SnackBar(
+                        e.page.show_dialog(ft.SnackBar(
                             ft.Text("No items deleted"),
                             open=True
-                        )
+                        ))
 
                     # Clear selections and refresh thumbnails
                     self.selected_thumbnails_set.clear()
@@ -221,10 +221,10 @@ class DatasetActionContainer:
         except Exception as ex:
             print(f"Error in delete click: {ex}")
             if e.page:
-                e.page.snack_bar = ft.SnackBar(
+                e.page.show_dialog(ft.SnackBar(
                     ft.Text(f"Error: {str(ex)}"),
                     open=True
-                )
+                ))
                 e.page.update()
 
     def update_visibility(self, show):

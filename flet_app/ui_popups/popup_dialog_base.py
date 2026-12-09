@@ -53,8 +53,8 @@ def build_actual_dialog(title_row: ft.Row, dialog_content_container: ft.Containe
         ),
         width=width,
         bgcolor=ft.Colors.SURFACE,
-        border_radius=ft.border_radius.all(10),
-        padding=ft.padding.all(20),
+        border_radius=ft.BorderRadius.all(10),
+        padding=ft.Padding.all(20),
         animate_offset=ft.Animation(300, ft.AnimationCurve.EASE_OUT),
         shadow=ft.BoxShadow(
             spread_radius=1,
@@ -78,7 +78,7 @@ def build_dialog_stack(background_layer: ft.Container, actual_dialog: ft.Contain
     """
     # Apply a top margin to the dialog itself so we don't need a full-width wrapper
     try:
-        actual_dialog.margin = ft.margin.only(top=70)
+        actual_dialog.margin = ft.Margin.only(top=70)
     except Exception:
         pass
     return ft.Stack(
@@ -87,7 +87,7 @@ def build_dialog_stack(background_layer: ft.Container, actual_dialog: ft.Contain
             actual_dialog,
         ],
         expand=True,
-        alignment=ft.alignment.top_center,
+        alignment=ft.Alignment.TOP_CENTER,
     )
 
 # =====================
@@ -103,7 +103,9 @@ class PopupDialogBase(ft.Container):
 
     def __init__(self, page: ft.Page, content: ft.Control, title: str = "Dialog", on_dismiss: callable = None):
         super().__init__(expand=True)
-        self.page = page
+        # Control.page is a read-only property in flet 1.x, so keep the owning
+        # page in a private attribute and resolve it safely below.
+        self._dialog_page = page
         self._initial_content = content
         self._initial_title = title
         self._on_dismiss_callback = on_dismiss
@@ -132,13 +134,28 @@ class PopupDialogBase(ft.Container):
         # Stack (background + dialog)
         self.content = build_dialog_stack(self.background_layer, self.actual_dialog)
 
+    def _host_page(self) -> ft.Page | None:
+        """Return the owning page.
+
+        In flet 1.x `Control.page` raises RuntimeError while the control is not
+        attached to the page tree, so fall back to the page passed on creation.
+        """
+        host = getattr(self, "_dialog_page", None)
+        if host is not None:
+            return host
+        try:
+            return self.page
+        except RuntimeError:
+            return None
+
     def show_dialog(self, content: ft.Control = None, title: str = None, new_width: int = None, title_prefix_controls: list[ft.Control] = None, title_suffix_controls: list[ft.Control] = None, e=None, page: ft.Page = None):
         """
         Shows the dialog, optionally updating its content, title, width, and prefix controls.
         """
         if page is not None:
-            self.page = page
-        if self.page is None:
+            self._dialog_page = page
+        host_page = self._host_page()
+        if host_page is None:
             raise RuntimeError("PopupDialogBase: 'page' is None. Cannot show dialog.")
         self.disabled = False
         self.background_layer.on_click = self.hide_dialog
@@ -163,7 +180,9 @@ class PopupDialogBase(ft.Container):
         self.opacity = 1
         self.actual_dialog.offset = ft.Offset(0, 0)
         self.visible = True
-        self.page.open(self)
+        if not any(c is self for c in host_page.overlay):
+            host_page.overlay.append(self)
+        host_page.update()
 
     def hide_dialog(self, e=None):
         """
@@ -177,7 +196,9 @@ class PopupDialogBase(ft.Container):
         # Call the dismiss callback if it exists
         if self._on_dismiss_callback:
             self._on_dismiss_callback(e)
-        self.page.close(self)
+        host_page = self._host_page()
+        if host_page is not None:
+            host_page.update()
 
     @property
     def open(self):
@@ -189,8 +210,9 @@ class PopupDialogBase(ft.Container):
         """Sets the dialog's visibility and updates the page."""
         self.visible = value
         self.disabled = not value
-        if self.page is not None:
-            self.page.update()
+        host_page = self._host_page()
+        if host_page is not None:
+            host_page.update()
 
 # =====================
 # Example Usage (for testing)
@@ -210,7 +232,7 @@ if __name__ == "__main__":
         example_content_2 = ft.Column([
             ft.Text("This is REPLACED content for the dialog (wider)!"),
             ft.TextField(label="Another field (2)"),
-            ft.ElevatedButton("Submit Button")
+            ft.Button("Submit Button")
         ])
 
         my_dialog = PopupDialogBase(page, content=example_content_1, title="My Initial Dialog Title")
@@ -226,9 +248,9 @@ if __name__ == "__main__":
             my_dialog.show_dialog(title="Updated Title Only - Default Width")
 
         page.add(
-            ft.ElevatedButton("Show Initial Dialog (Default Width)", on_click=open_with_initial_content),
-            ft.ElevatedButton("Show With New Content/Title (Wider)", on_click=open_with_new_content_wider),
-            ft.ElevatedButton("Show With New Title Only (Default Width)", on_click=open_with_just_new_title_default_width),
+            ft.Button("Show Initial Dialog (Default Width)", on_click=open_with_initial_content),
+            ft.Button("Show With New Content/Title (Wider)", on_click=open_with_new_content_wider),
+            ft.Button("Show With New Title Only (Default Width)", on_click=open_with_just_new_title_default_width),
         )
 
-    ft.app(target=main)
+    ft.run(main=main)

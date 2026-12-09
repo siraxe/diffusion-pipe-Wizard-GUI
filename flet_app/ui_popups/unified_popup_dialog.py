@@ -278,8 +278,8 @@ def open_unified_popup_dialog(
         if not overlay_control:
             return
         overlay_drag_active["val"] = True
-        overlay_pan_start["x"] = e.global_x
-        overlay_pan_start["y"] = e.global_y
+        overlay_pan_start["x"] = e.global_position.x
+        overlay_pan_start["y"] = e.global_position.y
         cw = float(overlay_control.width or 0)
         ch = float(overlay_control.height or 0)
         overlay_initial["left"] = float(overlay_control.left or 0)
@@ -288,8 +288,9 @@ def open_unified_popup_dialog(
         overlay_initial["h"] = ch
         # Decide interaction: near corners -> resize, otherwise pan
         try:
-            lx = float(getattr(e, 'local_x', 0) or 0)
-            ly = float(getattr(e, 'local_y', 0) or 0)
+            lp = getattr(e, 'local_position', None)
+            lx = float(lp.x if lp else 0)
+            ly = float(lp.y if lp else 0)
         except Exception:
             lx = ly = 0.0
         # Transform mouse coordinates to account for rotation
@@ -342,8 +343,8 @@ def open_unified_popup_dialog(
         nonlocal overlay_control, overlay_visual, overlay_interaction_mode
         if not overlay_control:
             return
-        dx = float(e.global_x - overlay_pan_start["x"])
-        dy = float(e.global_y - overlay_pan_start["y"])
+        dx = float(e.global_position.x - overlay_pan_start["x"])
+        dy = float(e.global_position.y - overlay_pan_start["y"])
         mode = overlay_interaction_mode
         init_left = overlay_initial["left"]
         init_top = overlay_initial["top"]
@@ -482,7 +483,7 @@ def open_unified_popup_dialog(
         rotate_cls = None
         if overlay_visual is None:
             base_rect = ft.Container(
-                border=ft.border.all(2, ft.Colors.RED_ACCENT_700),
+                border=ft.Border.all(2, ft.Colors.RED_ACCENT_700),
                 bgcolor=ft.Colors.with_opacity(0.2, ft.Colors.WHITE),
             )
 
@@ -491,8 +492,8 @@ def open_unified_popup_dialog(
             def _rs_start(e: ft.DragStartEvent):
                 if not overlay_control:
                     return
-                resize_start["gx"] = e.global_x
-                resize_start["gy"] = e.global_y
+                resize_start["gx"] = e.global_position.x
+                resize_start["gy"] = e.global_position.y
                 resize_start["l"] = float(overlay_control.left or 0)
                 resize_start["t"] = float(overlay_control.top or 0)
                 resize_start["w"] = float(overlay_control.width or 0)
@@ -509,8 +510,8 @@ def open_unified_popup_dialog(
             def _rs_update_tl(e: ft.DragUpdateEvent):
                 if not overlay_control:
                     return
-                dx = e.global_x - resize_start["gx"]
-                dy = e.global_y - resize_start["gy"]
+                dx = e.global_position.x - resize_start["gx"]
+                dy = e.global_position.y - resize_start["gy"]
                 try:
                     import math
                     ca = math.cos(-overlay_angle)
@@ -538,8 +539,8 @@ def open_unified_popup_dialog(
             def _rs_update_tr(e: ft.DragUpdateEvent):
                 if not overlay_control:
                     return
-                dx = e.global_x - resize_start["gx"]
-                dy = e.global_y - resize_start["gy"]
+                dx = e.global_position.x - resize_start["gx"]
+                dy = e.global_position.y - resize_start["gy"]
                 try:
                     import math
                     ca = math.cos(-overlay_angle)
@@ -564,8 +565,8 @@ def open_unified_popup_dialog(
             def _rs_update_bl(e: ft.DragUpdateEvent):
                 if not overlay_control:
                     return
-                dx = e.global_x - resize_start["gx"]
-                dy = e.global_y - resize_start["gy"]
+                dx = e.global_position.x - resize_start["gx"]
+                dy = e.global_position.y - resize_start["gy"]
                 try:
                     import math
                     ca = math.cos(-overlay_angle)
@@ -590,8 +591,8 @@ def open_unified_popup_dialog(
             def _rs_update_br(e: ft.DragUpdateEvent):
                 if not overlay_control:
                     return
-                dx = e.global_x - resize_start["gx"]
-                dy = e.global_y - resize_start["gy"]
+                dx = e.global_position.x - resize_start["gx"]
+                dy = e.global_position.y - resize_start["gy"]
                 try:
                     import math
                     ca = math.cos(-overlay_angle)
@@ -612,7 +613,7 @@ def open_unified_popup_dialog(
 
             def _make_handle(on_update):
                 return ft.GestureDetector(
-                    content=ft.Container(width=HANDLE_SIZE, height=HANDLE_SIZE, bgcolor=ft.Colors.RED_700, border_radius=ft.border_radius.all(2)),
+                    content=ft.Container(width=HANDLE_SIZE, height=HANDLE_SIZE, bgcolor=ft.Colors.RED_700, border_radius=ft.BorderRadius.all(2)),
                     on_pan_start=_rs_start,
                     on_pan_update=on_update,
                     drag_interval=0,
@@ -622,9 +623,9 @@ def open_unified_popup_dialog(
             nonlocal rotate_hint_badge
             rotate_hint_badge = ft.Container(
                 content=ft.Text("⭮", size=18, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
-                alignment=ft.alignment.top_center,
+                alignment=ft.Alignment.TOP_CENTER,
                 padding=6,
-                margin=ft.margin.only(top=4),
+                margin=ft.Margin.only(top=4),
                 # No background color for a clean look
                 visible=False,
             )
@@ -632,10 +633,10 @@ def open_unified_popup_dialog(
             overlay_visual = ft.Stack(
                 [
                     base_rect,
-                    ft.Container(_make_handle(_rs_update_tl), alignment=ft.alignment.top_left, width=0, height=0),
-                    ft.Container(_make_handle(_rs_update_tr), alignment=ft.alignment.top_right, width=0, height=0),
-                    ft.Container(_make_handle(_rs_update_bl), alignment=ft.alignment.bottom_left, width=0, height=0),
-                    ft.Container(_make_handle(_rs_update_br), alignment=ft.alignment.bottom_right, width=0, height=0),
+                    ft.Container(_make_handle(_rs_update_tl), alignment=ft.Alignment.TOP_LEFT, width=0, height=0),
+                    ft.Container(_make_handle(_rs_update_tr), alignment=ft.Alignment.TOP_RIGHT, width=0, height=0),
+                    ft.Container(_make_handle(_rs_update_bl), alignment=ft.Alignment.BOTTOM_LEFT, width=0, height=0),
+                    ft.Container(_make_handle(_rs_update_br), alignment=ft.Alignment.BOTTOM_RIGHT, width=0, height=0),
                     # Rotational hint badge placed on top of the area (shown only when mouse is outside)
                     rotate_hint_badge,
                 ],
@@ -648,7 +649,7 @@ def open_unified_popup_dialog(
             try:
                 rotate_cls = getattr(getattr(ft, 'transform', None), 'Rotate', None) or getattr(ft, 'Rotate', None)
                 if rotate_cls is not None:
-                    initial_rotate = rotate_cls(angle=overlay_angle, alignment=ft.alignment.center)
+                    initial_rotate = rotate_cls(angle=overlay_angle, alignment=ft.Alignment.CENTER)
             except Exception:
                 rotate_cls = None
                 initial_rotate = None
@@ -747,7 +748,7 @@ def open_unified_popup_dialog(
 
         def _match_ar_snack(text: str):
             try:
-                page.snack_bar = ft.SnackBar(ft.Text(text), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(text)))
                 page.update()
             except Exception:
                 pass
@@ -960,7 +961,7 @@ def open_unified_popup_dialog(
         overlay_visual = None
         overlay_control = None
         _ensure_overlay(viewer_w, viewer_h)
-        video_container = ft.Container(content=media_view, alignment=ft.alignment.center, width=viewer_w, height=viewer_h)
+        video_container = ft.Container(content=media_view, alignment=ft.Alignment.CENTER, width=viewer_w, height=viewer_h)
         overlay_layer_stack = ft.Stack([
             overlay_control if overlay_control else ft.Container(width=0, height=0)
         ], width=viewer_w, height=viewer_h)
@@ -971,8 +972,9 @@ def open_unified_popup_dialog(
                 if not overlay_visible or overlay_control is None:
                     rotation_mode = False
                     return
-                lx = float(getattr(e, 'local_x', 0.0))
-                ly = float(getattr(e, 'local_y', 0.0))
+                lp = getattr(e, 'local_position', None)
+                lx = float(lp.x if lp else 0.0)
+                ly = float(lp.y if lp else 0.0)
                 # Determine if start is outside the ROTATED overlay rect
                 l = float(overlay_control.left or 0)
                 t = float(overlay_control.top or 0)
@@ -1002,8 +1004,9 @@ def open_unified_popup_dialog(
             try:
                 if not rotation_mode or overlay_visual is None:
                     return
-                lx = float(getattr(e, 'local_x', 0.0))
-                ly = float(getattr(e, 'local_y', 0.0))
+                lp = getattr(e, 'local_position', None)
+                lx = float(lp.x if lp else 0.0)
+                ly = float(lp.y if lp else 0.0)
                 dx = lx - rotation_center["x"]
                 dy = ly - rotation_center["y"]
                 import math
@@ -1011,7 +1014,7 @@ def open_unified_popup_dialog(
                 overlay_angle = angle + rotation_offset
                 rot_cls = getattr(getattr(ft, 'transform', None), 'Rotate', None) or getattr(ft, 'Rotate', None)
                 if rot_cls is not None:
-                    new_rotate = rot_cls(angle=overlay_angle, alignment=ft.alignment.center)
+                    new_rotate = rot_cls(angle=overlay_angle, alignment=ft.Alignment.CENTER)
                     overlay_current_rotate['rot'] = new_rotate
                     if overlay_control is not None:
                         overlay_control.rotate = new_rotate
@@ -1082,10 +1085,12 @@ def open_unified_popup_dialog(
         def _open_context_menu(e: ft.ControlEvent):
             nonlocal context_menu_ctrl
             try:
-                lx = getattr(e, 'local_x', None)
-                ly = getattr(e, 'local_y', None)
-                gx = getattr(e, 'global_x', None)
-                gy = getattr(e, 'global_y', None)
+                lp = getattr(e, "local_position", None)
+                gp = getattr(e, "global_position", None)
+                lx = lp.x if lp else None
+                ly = lp.y if lp else None
+                gx = gp.x if gp else None
+                gy = gp.y if gp else None
                 # Debug print removed
 
                 # Get the currently displayed media path (control or original)
@@ -1185,8 +1190,8 @@ def open_unified_popup_dialog(
         def _open_context_menu_at(cx: float, cy: float):
             class _E:
                 def __init__(self, x, y):
-                    self.local_x = x
-                    self.local_y = y
+                    self.local_position = ft.Offset(x, y)
+                    self.global_position = ft.Offset(x, y)
             _open_context_menu(_E(cx, cy))
 
         # Remove media-area gestures entirely to avoid interfering with Area Editor.
@@ -1212,7 +1217,7 @@ def open_unified_popup_dialog(
             except Exception:
                 pass
 
-        expand_caption_btn = ft.ElevatedButton(
+        expand_caption_btn = ft.Button(
             "Contract" if caption_expanded["val"] else "Expand",
             on_click=_toggle_caption_expand,
             style=BTN_STYLE2,
@@ -1242,28 +1247,32 @@ def open_unified_popup_dialog(
             pass
 
         # Size adjust buttons
-        add_btn = ft.ElevatedButton("+", on_click=lambda e: (
+        add_btn = ft.Button("+", on_click=lambda e: (
             image_editor.handle_size_add(width_field, height_field, path, page) if is_img else
             video_editor.handle_size_add(width_field, height_field, path, page)
         ), style=BTN_STYLE2)
-        sub_btn = ft.ElevatedButton("-", on_click=lambda e: (
+        sub_btn = ft.Button("-", on_click=lambda e: (
             image_editor.handle_size_sub(width_field, height_field, path, page) if is_img else
             video_editor.handle_size_sub(width_field, height_field, path, page)
         ), style=BTN_STYLE2)
 
-        closest_btn = ft.ElevatedButton("Closest", on_click=lambda e: (
+        closest_btn = ft.Button("Closest", on_click=lambda e: (
             image_editor.handle_set_closest_div32(width_field, height_field, path, page) if is_img else
             video_editor.handle_set_closest_div32(width_field, height_field, path, page)
         ), style=BTN_STYLE2)
 
-        crop_btn = ft.ElevatedButton("Crop", on_click=lambda e: (
+        crop_btn = ft.Button("Crop", on_click=lambda e: (
             image_editor.handle_crop_image_click(page, width_field, height_field, path, items, None) if is_img else
             video_editor.handle_crop_video_click(page, width_field, height_field, path, items, None)
         ), style=BTN_STYLE2)
 
         def on_crop_all_click(e):
+            def close_dialog(_e=None):
+                dialog.open = False
+                page.update()
+
             def do_crop_all(e):
-                page.close(dialog)
+                close_dialog()
                 if is_img:
                     image_editor.handle_crop_all_images(page, path, width_field, height_field, items, None)
                 else:
@@ -1274,12 +1283,12 @@ def open_unified_popup_dialog(
                 content=ft.Text("This will crop ALL items. Are you sure?"),
                 actions=[
                     ft.TextButton("Yes", on_click=do_crop_all),
-                    ft.TextButton("No", on_click=lambda e: page.close(dialog)),
+                    ft.TextButton("No", on_click=close_dialog),
                 ],
             )
-            page.open(dialog)
+            page.show_dialog(dialog)
 
-        crop_all_btn = ft.ElevatedButton("Crop All", on_click=on_crop_all_click, style=BTN_STYLE2)
+        crop_all_btn = ft.Button("Crop All", on_click=on_crop_all_click, style=BTN_STYLE2)
 
         def toggle_area_editor(e):
             nonlocal overlay_visible
@@ -1318,7 +1327,7 @@ def open_unified_popup_dialog(
             new_rotate = None
             if rot_cls is not None:
                 try:
-                    new_rotate = rot_cls(angle=overlay_angle, alignment=ft.alignment.center)
+                    new_rotate = rot_cls(angle=overlay_angle, alignment=ft.Alignment.CENTER)
                 except Exception:
                     new_rotate = None
             applied_rotate = False
@@ -1414,12 +1423,12 @@ def open_unified_popup_dialog(
             nonlocal overlay_visible, overlay_control
             # Check if area editor zone is visible
             if not overlay_control or not overlay_visible:
-                page.snack_bar = ft.SnackBar(ft.Text("Open Area Editor first."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Open Area Editor first.")))
                 page.update()
                 return
 
             if is_img:
-                page.snack_bar = ft.SnackBar(ft.Text("Target overlay only works for videos."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Target overlay only works for videos.")))
                 page.update()
                 return
 
@@ -1436,7 +1445,7 @@ def open_unified_popup_dialog(
             h = int(overlay_control.height or 0)
 
             if w <= 0 or h <= 0:
-                page.snack_bar = ft.SnackBar(ft.Text("Invalid area dimensions."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Invalid area dimensions.")))
                 page.update()
                 return
 
@@ -1533,7 +1542,7 @@ def open_unified_popup_dialog(
                         target_video_path
                     ]
 
-                page.snack_bar = ft.SnackBar(ft.Text(f"Processing target overlay for {t_frames} frames..."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(f"Processing target overlay for {t_frames} frames...")))
                 page.update()
 
                 result = subprocess.run(cmd, capture_output=True, text=True)
@@ -1545,25 +1554,25 @@ def open_unified_popup_dialog(
                     pass
 
                 if result.returncode == 0:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Target video created: {target_video_path}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Target video created: {target_video_path}")))
                 else:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"FFmpeg error: {result.stderr[:500]}"), open=True, duration=5)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"FFmpeg error: {result.stderr[:500]}"), duration=5))
                 page.update()
 
             except Exception as exc:
-                page.snack_bar = ft.SnackBar(ft.Text(f"Error: {exc}"), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(f"Error: {exc}")))
                 page.update()
 
         def on_x_click(e):
             nonlocal overlay_visible, overlay_control
             # Check if area editor zone is visible
             if not overlay_control or not overlay_visible:
-                page.snack_bar = ft.SnackBar(ft.Text("Open Area Editor first."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Open Area Editor first.")))
                 page.update()
                 return
 
             if is_img:
-                page.snack_bar = ft.SnackBar(ft.Text("Target overlay only works for videos."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Target overlay only works for videos.")))
                 page.update()
                 return
 
@@ -1580,7 +1589,7 @@ def open_unified_popup_dialog(
             h = int(overlay_control.height or 0)
 
             if w <= 0 or h <= 0:
-                page.snack_bar = ft.SnackBar(ft.Text("Invalid area dimensions."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text("Invalid area dimensions.")))
                 page.update()
                 return
 
@@ -1653,7 +1662,7 @@ def open_unified_popup_dialog(
                     target_video_path
                 ]
 
-                page.snack_bar = ft.SnackBar(ft.Text(f"Processing X overlay for {t_frames} frames..."), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(f"Processing X overlay for {t_frames} frames...")))
                 page.update()
 
                 result = subprocess.run(cmd, capture_output=True, text=True)
@@ -1665,22 +1674,22 @@ def open_unified_popup_dialog(
                     pass
 
                 if result.returncode == 0:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Target video created: {target_video_path}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Target video created: {target_video_path}")))
                 else:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"FFmpeg error: {result.stderr[:500]}"), open=True, duration=5)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"FFmpeg error: {result.stderr[:500]}"), duration=5))
                 page.update()
 
             except Exception as exc:
-                page.snack_bar = ft.SnackBar(ft.Text(f"Error: {exc}"), open=True)
+                page.show_dialog(ft.SnackBar(ft.Text(f"Error: {exc}")))
                 page.update()
 
-        area_btn = ft.ElevatedButton("Area Editor", on_click=toggle_area_editor, style=BTN_STYLE2)
-        apply_crop_btn = ft.ElevatedButton("Apply Crop", on_click=apply_crop_from_overlay, style=BTN_STYLE2)
-        mask_it_btn = ft.ElevatedButton("boxM", on_click=lambda e: create_mask_from_overlay(e), style=BTN_STYLE2)
-        circle_mask_btn = ft.ElevatedButton("circleM", on_click=lambda e: create_mask_from_overlay(e, ellipse=True), style=BTN_STYLE2)
-        apply_clean_btn = ft.ElevatedButton("Clear Area", on_click=apply_clean_from_overlay, disabled=is_img, style=BTN_STYLE2, tooltip=("Disabled for images" if is_img else None))
-        x_btn = ft.ElevatedButton("X", on_click=on_x_click, style=BTN_STYLE2)
-        create_target_btn = ft.ElevatedButton("Create target", on_click=on_target_click, style=BTN_STYLE2)
+        area_btn = ft.Button("Area Editor", on_click=toggle_area_editor, style=BTN_STYLE2)
+        apply_crop_btn = ft.Button("Apply Crop", on_click=apply_crop_from_overlay, style=BTN_STYLE2)
+        mask_it_btn = ft.Button("boxM", on_click=lambda e: create_mask_from_overlay(e), style=BTN_STYLE2)
+        circle_mask_btn = ft.Button("circleM", on_click=lambda e: create_mask_from_overlay(e, ellipse=True), style=BTN_STYLE2)
+        apply_clean_btn = ft.Button("Clear Area", on_click=apply_clean_from_overlay, disabled=is_img, style=BTN_STYLE2, tooltip=("Disabled for images" if is_img else None))
+        x_btn = ft.Button("X", on_click=on_x_click, style=BTN_STYLE2)
+        create_target_btn = ft.Button("Create target", on_click=on_target_click, style=BTN_STYLE2)
 
         # First row: fields stacked on the left, +/-/Closest stacked on right
         fields_stack_col = ft.Column([width_field, height_field], spacing=2, col=8)
@@ -1842,7 +1851,7 @@ def open_unified_popup_dialog(
                 current_path = _get_current_video_path()
                 page.run_thread(video_editor.split_to_video, page, current_path, int(frame_range_slider.start_value or 0), items, None, local_video_player, refresh, update_thumbnails_callback)
 
-            split_btn = ft.ElevatedButton("Split", on_click=on_split_click, style=BTN_STYLE2)
+            split_btn = ft.Button("Split", on_click=on_split_click, style=BTN_STYLE2)
 
             def on_cut_to_frames_click(e):
                 start_val = int(frame_range_slider.start_value or 0)
@@ -1864,8 +1873,8 @@ def open_unified_popup_dialog(
                 from flet_app.ui_popups import video_editor
                 video_editor.cut_to_frames_both(page, original_path, control_path, start_val, end_val, items, None, refresh, update_thumbnails_callback, False)
 
-            cut_to_frames_btn = ft.ElevatedButton("Cut to Frames", on_click=on_cut_to_frames_click, style=BTN_STYLE2)
-            cut_all_btn = ft.ElevatedButton("Cut All Videos to", on_click=lambda e: page.run_thread(video_editor.cut_all_videos_to_max, page, path, items, int(num_to_cut_to.value or 0), None), style=BTN_STYLE2)
+            cut_to_frames_btn = ft.Button("Cut to Frames", on_click=on_cut_to_frames_click, style=BTN_STYLE2)
+            cut_all_btn = ft.Button("Cut All Videos to", on_click=lambda e: page.run_thread(video_editor.cut_all_videos_to_max, page, path, items, int(num_to_cut_to.value or 0), None), style=BTN_STYLE2)
             row2 = ft.ResponsiveRow([
                 ft.Container(split_btn, col={"md": 3, "lg": 3, "sm": 12}),
                 ft.Container(cut_to_frames_btn, col={"md": 3, "lg": 3, "sm": 12}),
@@ -1885,11 +1894,11 @@ def open_unified_popup_dialog(
                 except Exception:
                     pass
             time_slider = ft.Slider(min=0.1, max=2.0, value=1.0, divisions=190, label="{value}x Speed", round=1, expand=True, on_change=_on_time_slider_change)
-            time_remap_btn = ft.ElevatedButton("Time Remap", on_click=lambda e: page.run_thread(video_editor.on_time_remap, page, path, float(time_slider.value or 1.0), items, None), style=BTN_STYLE2)
+            time_remap_btn = ft.Button("Time Remap", on_click=lambda e: page.run_thread(video_editor.on_time_remap, page, path, float(time_slider.value or 1.0), items, None), style=BTN_STYLE2)
             row3 = ft.ResponsiveRow([
-                ft.Container(time_remap_value_text, col={"md": 2, "lg": 2, "sm": 12}, alignment=ft.alignment.center, padding=ft.padding.only(top=12, left=8)),
+                ft.Container(time_remap_value_text, col={"md": 2, "lg": 2, "sm": 12}, alignment=ft.Alignment.CENTER, padding=ft.Padding.only(top=12, left=8)),
                 ft.Container(time_slider, col={"md": 7, "lg": 7, "sm": 12}),
-                ft.Container(time_remap_btn, col={"md": 3, "lg": 3, "sm": 12}, padding=ft.padding.only(top=8)),
+                ft.Container(time_remap_btn, col={"md": 3, "lg": 3, "sm": 12}, padding=ft.Padding.only(top=8)),
             ], spacing=6, expand=True)
 
             slider_col.controls.append(row2)
@@ -1920,7 +1929,7 @@ def open_unified_popup_dialog(
                         width=viewer_w,
                         height=viewer_h,
                         expand=False,
-                        show_controls=False,
+                        controls=None,
                         fill_color=ft.Colors.BLACK,
                     )
                     # Replace the video in the container
@@ -2067,24 +2076,15 @@ def open_unified_popup_dialog(
             # Helper to set image control source across desktop/web
             def _set_image_src(img_ctrl, target_path: str):
                 try:
-                    normalized = target_path.replace("\\", "/")
-                    # If this Image was created with base64 (web), keep using base64
-                    if hasattr(img_ctrl, 'src_base64') and img_ctrl.src_base64 is not None:
-                        try:
-                            with open(target_path, 'rb') as f:
-                                import base64 as _b64
-                                encoded = _b64.b64encode(f.read()).decode('utf-8')
-                            img_ctrl.src = None
-                            img_ctrl.src_base64 = encoded
-                        except Exception:
-                            # Fallback to file path if encoding fails
-                            img_ctrl.src_base64 = None
-                            img_ctrl.src = normalized
+                    # flet 1.x removed Image.src_base64; on web the base64 payload
+                    # itself goes into src (same as make_image_control does).
+                    if _is_web_platform(page):
+                        with open(target_path, 'rb') as f:
+                            import base64 as _b64
+                            encoded = _b64.b64encode(f.read()).decode('utf-8')
+                        img_ctrl.src = encoded
                     else:
-                        # Desktop/native path switching
-                        if hasattr(img_ctrl, 'src_base64'):
-                            img_ctrl.src_base64 = None
-                        img_ctrl.src = normalized
+                        img_ctrl.src = target_path.replace("\\", "/")
                     if img_ctrl.page:
                         img_ctrl.update()
                 except Exception:
@@ -2228,12 +2228,12 @@ def open_unified_popup_dialog(
 
             info_container = ft.Container(
                 content=ft.Column([
-                    ft.Container(content=info_row, padding=ft.padding.symmetric(vertical=10)),
+                    ft.Container(content=info_row, padding=ft.Padding.symmetric(vertical=10)),
                 ], spacing=0, tight=True),
                 bgcolor=ft.Colors.GREY_900,
-                border=ft.border.all(1, ft.Colors.BLUE_GREY_200),
+                border=ft.Border.all(1, ft.Colors.BLUE_GREY_200),
                 border_radius=3,
-                padding=ft.padding.all(10)
+                padding=ft.Padding.all(10)
             )
 
             slider_col = ft.Column([info_container], spacing=6, col={"md": 6, "lg": 7, "sm": 12})
@@ -2318,8 +2318,8 @@ def open_unified_popup_dialog(
                     if os.path.exists(current_path):
                         # Main file could not be moved (e.g. locked by the player) - keep it in the list
                         try:
-                            page.snack_bar = ft.SnackBar(ft.Text(
-                                "Delete failed: file is locked or in use."), open=True)
+                            page.show_dialog(ft.SnackBar(ft.Text(
+                                "Delete failed: file is locked or in use.")))
                             page.update()
                         except Exception:
                             pass
@@ -2335,8 +2335,8 @@ def open_unified_popup_dialog(
                     except Exception:
                         pass
                     try:
-                        page.snack_bar = ft.SnackBar(ft.Text(
-                            f"Deleted {os.path.basename(current_path)} (moved to _deleted; {count_msg})."), open=True)
+                        page.show_dialog(ft.SnackBar(ft.Text(
+                            f"Deleted {os.path.basename(current_path)} (moved to _deleted; {count_msg}).")))
                         page.update()
                     except Exception:
                         pass
@@ -2352,14 +2352,14 @@ def open_unified_popup_dialog(
                     pass
                 refresh()
                 try:
-                    page.snack_bar = ft.SnackBar(ft.Text(
-                        f"Deleted {os.path.basename(current_path)} (moved to _deleted; {count_msg})."), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(
+                        f"Deleted {os.path.basename(current_path)} (moved to _deleted; {count_msg}).")))
                     page.update()
                 except Exception:
                     pass
             except Exception as ex:
                 try:
-                    page.snack_bar = ft.SnackBar(ft.Text(f"Delete failed: {ex}"), open=True)
+                    page.show_dialog(ft.SnackBar(ft.Text(f"Delete failed: {ex}")))
                     page.update()
                 except Exception:
                     pass
