@@ -348,6 +348,15 @@ def get_training_config_page_content():
                                     col=12, expand=True, ref=flux2_shift_field_ref
                                 ),
                                 create_textfield(
+                                    "sigmoid_scale", "2.25",
+                                    col=12, expand=True, ref=sigmoid_scale_field_ref,
+                                    visible=_should_show_field("sigmoid_scale"),
+                                    tooltip="Ideogram 4.6: std of the logit-normal timestep "
+                                            "distribution. The official V4_6_TURBO_12 preset "
+                                            "uses 2.25. Only used when timestep_sm is "
+                                            "logit_normal.",
+                                ),
+                                create_textfield(
                                     "text_length", "",
                                     col=12, expand=True, ref=text_length_field_ref,
                                     visible=_should_show_field("text_length"),

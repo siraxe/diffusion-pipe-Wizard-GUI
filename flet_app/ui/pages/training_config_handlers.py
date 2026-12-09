@@ -123,6 +123,7 @@ def _apply_model_defaults(model_config):
         "vae": flux2_vae_field_ref,
         "text_encoders": flux2_text_encoders_field_ref,
         "shift": flux2_shift_field_ref,
+        "sigmoid_scale": sigmoid_scale_field_ref,
         "text_length": text_length_field_ref,
         "control_noise": control_noise_field_ref,
         "paired_shift": paired_shift_field_ref,

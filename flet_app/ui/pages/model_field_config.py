@@ -1124,6 +1124,9 @@ MODEL_CONFIG = {
             "vae": True,
             "text_encoders": True,
             "shift": True,
+            # Std of the model's logit-normal sampling schedule (official
+            # Ideogram 4.6 preset: std=2.25).
+            "sigmoid_scale": True,
             # Optional training adapter (Comfy-format LoRA) merged into the
             # base weights before training.
             "adapter_path": True,
@@ -1133,6 +1136,7 @@ MODEL_CONFIG = {
             "vae": "models/vae/flux2-vae.safetensors",
             "text_encoders": "models/text_encoders/qwen3vl_8b_bf16.safetensors",
             "shift": "3",
+            "sigmoid_scale": "2.25",
         },
         "timestep_sm": "logit_normal",
         "transformer_dtype": "float8",
@@ -1270,6 +1274,7 @@ DEFAULT_FIELD_VISIBILITY = {
     "vae": False,
     "text_encoders": False,
     "shift": False,
+    "sigmoid_scale": False,
     "text_length": False,
     "control_noise": False,
     "paired_shift": False,

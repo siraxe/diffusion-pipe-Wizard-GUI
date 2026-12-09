@@ -139,6 +139,8 @@ flux2_diffusion_model_field_ref = ft.Ref[ft.TextField]()
 flux2_vae_field_ref = ft.Ref[ft.TextField]()
 flux2_text_encoders_field_ref = ft.Ref[ft.TextField]()
 flux2_shift_field_ref = ft.Ref[ft.TextField]()
+# sigmoid_scale field (ideogram4: std of the logit-normal timestep distribution)
+sigmoid_scale_field_ref = ft.Ref[ft.TextField]()
 # text_length field (fibo2: optional cap on the cached text length)
 text_length_field_ref = ft.Ref[ft.TextField]()
 # image_shift field (MiniMax H3 diffusion-pipe: timestep shift for single-frame/image samples)
@@ -321,6 +323,7 @@ def _field_ref_map():
         "vae": flux2_vae_field_ref,
         "text_encoders": flux2_text_encoders_field_ref,
         "shift": flux2_shift_field_ref,
+        "sigmoid_scale": sigmoid_scale_field_ref,
         "text_length": text_length_field_ref,
         "control_noise": control_noise_field_ref,
         "paired_shift": paired_shift_field_ref,

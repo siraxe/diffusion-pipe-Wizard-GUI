@@ -792,90 +792,88 @@ def get_training_monitor_page_content():
                 download_name = generate_download_name(adapter_file, loss_value)
                 print(f"[Download] Generated download name: {download_name} (loss included: {bool(loss_value)})")
 
-                # Start simple HTTP server for file download
+                # Serve the adapter over a small local HTTP server and open it in
+                # the browser so it downloads under the generated filename.
                 try:
-                    import threading
                     import http.server
-                    import socketserver
-                    import subprocess
-                    from urllib.parse import quote
+                    import threading
+                    from urllib.parse import quote, unquote
 
-                    def start_file_server():
-                        """Start HTTP server to serve the file with download headers."""
-                        try:
-                            # Get WSL IP address for Windows access
-                            result = subprocess.run(['hostname', '-I'], capture_output=True, text=True, timeout=5)
-                            wsl_ip = result.stdout.strip().split()[0] if result.returncode == 0 else 'localhost'
+                    served_once = {"served": False}
 
-                            # Create HTTP server that serves the file
-                            class DownloadHandler(http.server.SimpleHTTPRequestHandler):
-                                def do_GET(self):
-                                    if self.path.startswith('/download'):
-                                        try:
-                                            # Extract filename from URL
-                                            filename = self.path[10:]  # Remove '/download/'
-                                            if filename == download_name:
-                                                # Serve the file with download headers
-                                                self.send_response(200)
-                                                self.send_header('Content-Type', 'application/octet-stream')
-                                                self.send_header('Content-Disposition', f'attachment; filename="{download_name}"')
-                                                self.send_header('Content-Length', str(os.path.getsize(adapter_file)))
-                                                self.end_headers()
-
-                                                with open(adapter_file, 'rb') as f:
-                                                    self.wfile.write(f.read())
-                                                return
-                                        except Exception as e:
-                                            self.send_error(500, f"Error serving file: {e}")
-                                    else:
-                                        self.send_error(404, "File not found")
-
-                                def log_message(self, format, *args):
-                                    # Suppress server logging
+                    class DownloadHandler(http.server.SimpleHTTPRequestHandler):
+                        def do_GET(self):
+                            # self.path is URL-encoded; decode before comparing.
+                            request_path = unquote(self.path.split("?", 1)[0])
+                            if request_path != f"/download/{download_name}":
+                                self.send_error(404, "File not found")
+                                return
+                            try:
+                                self.send_response(200)
+                                self.send_header("Content-Type", "application/octet-stream")
+                                ascii_name = download_name.encode("ascii", "ignore").decode().strip()
+                                if not ascii_name:
+                                    ascii_name = "adapter_model.safetensors"
+                                self.send_header(
+                                    "Content-Disposition",
+                                    f'attachment; filename="{ascii_name}"; '
+                                    f"filename*=UTF-8''{quote(download_name)}",
+                                )
+                                self.send_header("Content-Length", str(os.path.getsize(adapter_file)))
+                                self.end_headers()
+                                with open(adapter_file, "rb") as f:
+                                    shutil.copyfileobj(f, self.wfile)
+                                served_once["served"] = True
+                            except Exception as serve_error:
+                                print(f"[Download] Error while serving file: {serve_error}")
+                                try:
+                                    self.send_error(500, "Error serving file")
+                                except Exception:
                                     pass
 
-                            # Start server on a random port
-                            with socketserver.TCPServer(("0.0.0.0", 0), DownloadHandler) as httpd:
-                                port = httpd.server_address[1]
-                                server_url = f"http://{wsl_ip}:{port}/download/{quote(download_name)}"
+                        def log_message(self, format, *args):
+                            # Suppress server logging
+                            pass
 
-                                print(f"[Download] Server started: {server_url}")
+                    # Bind the server before opening the browser so the URL is
+                    # ready as soon as the browser requests it.
+                    httpd = http.server.ThreadingHTTPServer(("0.0.0.0", 0), DownloadHandler)
+                    httpd.daemon_threads = True
+                    port = httpd.server_address[1]
 
-                                # Open browser after short delay using same method as Monitor button
-                                def open_browser():
-                                    import time
-                                    time.sleep(0.5)
-                                    try:
-                                        # Use same method as Monitor button - launch_url through content.page
-                                        if hasattr(content, 'page') and content.page:
-                                            launch_url(server_url)
-                                            print(f"[Download] Browser opened with URL: {server_url}")
-                                        else:
-                                            # Fallback to Windows browser if page context not available
-                                            subprocess.run(['cmd.exe', '/c', 'start', server_url], check=False)
-                                            print(f"[Download] Fallback browser opened with URL: {server_url}")
-                                    except Exception as e:
-                                        print(f"[Download] Browser opening failed: {e}")
-                                        # Final fallback to webbrowser
-                                        import webbrowser
-                                        webbrowser.open(server_url)
-                                        print(f"[Download] Final fallback browser opened with URL: {server_url}")
+                    def serve_download():
+                        try:
+                            httpd.serve_forever(poll_interval=0.2)
+                        finally:
+                            httpd.server_close()
+                            print("[Download] Server shut down")
 
-                                threading.Thread(target=open_browser, daemon=True).start()
+                    threading.Thread(target=serve_download, daemon=True).start()
 
-                                # Serve the file (handle one request then shutdown)
-                                httpd.handle_request()
-                                httpd.server_close()
-                                print(f"[Download] Server shut down")
+                    # localhost works through WSL's port forwarding; the raw VM
+                    # IP returned by `hostname -I` depends on the networking mode.
+                    server_url = f"http://localhost:{port}/download/{quote(download_name)}"
+                    print(f"[Download] Server started: {server_url}")
 
-                        except Exception as e:
-                            print(f"[Download] Server error: {e}")
+                    # launch_url MUST run in the event/session context. Calling it
+                    # from a worker thread silently does nothing: there is no
+                    # running asyncio loop and no Flet page context there, so the
+                    # helper's coroutine is discarded (it still used to print
+                    # "Browser opened", which is why the log was misleading).
+                    launch_url(server_url)
+                    print(f"[Download] Browser opened with URL: {server_url}")
 
-                    # Start server in separate thread
-                    server_thread = threading.Thread(target=start_file_server, daemon=True)
-                    server_thread.start()
+                    # Stop the server once the file has been served (or after a
+                    # timeout if the browser never requests it).
+                    def stop_server_when_done():
+                        deadline = time.time() + 300
+                        while time.time() < deadline and not served_once["served"]:
+                            time.sleep(0.5)
+                        # Give the client a moment to finish reading the body.
+                        time.sleep(5)
+                        httpd.shutdown()
 
-                    print(f"[Download] Server starting for {download_name}")
+                    threading.Thread(target=stop_server_when_done, daemon=True).start()
 
                 except Exception as download_error:
                     print(f"[Download] HTTP server failed: {download_error}")

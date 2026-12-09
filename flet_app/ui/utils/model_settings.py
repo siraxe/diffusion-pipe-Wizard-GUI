@@ -351,6 +351,11 @@ def append_model_specific_lines(lines, get_value, model_type: str):
         shift = get_value('shift', None)
         if _has(shift):
             lines.append(f"shift = {shift}")
+        # Std of the logit-normal timestep distribution (official Ideogram 4.6
+        # preset uses 2.25). Only affects timestep_sample_method = 'logit_normal'.
+        sigmoid_scale = get_value('sigmoid_scale', None)
+        if _has(sigmoid_scale):
+            lines.append(f"sigmoid_scale = {sigmoid_scale}")
         # Optional training adapter (Comfy-format LoRA) merged into the base
         # weights before training. diffusion-pipe's key is merge_adapters.
         adapter_path = get_value('adapter_path', None)
@@ -708,6 +713,8 @@ def populate_label_vals_from_model(model_dict: dict, label_vals: dict) -> str:
                 label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
         if 'shift' in model_dict:
             label_vals['shift'] = model_dict.get('shift')
+        if 'sigmoid_scale' in model_dict:
+            label_vals['sigmoid_scale'] = model_dict.get('sigmoid_scale')
         # [model] merge_adapters -> adapter_path UI field
         merge_adapters = model_dict.get('merge_adapters')
         if isinstance(merge_adapters, list) and len(merge_adapters) > 0:
