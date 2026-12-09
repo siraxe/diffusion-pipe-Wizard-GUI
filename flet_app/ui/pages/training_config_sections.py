@@ -6,8 +6,8 @@ from .training_config_state import (
     _should_show_field,
 )
 from .training_config_handlers import (
-    _apply_model_defaults, _safe_set_value, on_model_type_change, on_trainer_change,
-    set_dataset_blocks,
+    _apply_model_defaults, _safe_set_value, on_model_type_blur, on_model_type_change,
+    on_model_type_focus, on_trainer_change, set_dataset_blocks,
 )
 def get_training_config_page_content():
     """Generates Flet controls with hardcoded configuration values, grouped by section."""
@@ -19,7 +19,7 @@ def get_training_config_page_content():
     dataset_1_block = get_compact_dataset_block("Dataset 1")
     dataset_2_block = get_compact_dataset_block("Dataset 2")
     dataset_3_block = get_compact_dataset_block("Dataset 3")
-    set_dataset_blocks([dataset_1_block, dataset_2_block, dataset_3_block])
+    set_dataset_blocks([dataset_1_block, dataset_2_block, dataset_3_block])
 
     # Single with_dataset_suffix field shared above the 3 dataset blocks (empty by default)
     dataset_suffix_value = {"value": ""}
@@ -103,7 +103,14 @@ def get_training_config_page_content():
                             settings.dpipe_model_dict,
                             hint_text="Select model or specify path below", col=3, expand=True,
                             fill_color=ft.Colors.with_opacity(0.18, ft.Colors.AMBER_900),
-                            on_change=on_model_type_change, ref=model_type_dropdown_ref
+                            on_change=on_model_type_change, ref=model_type_dropdown_ref,
+                            on_focus=on_model_type_focus, on_blur=on_model_type_blur,
+                            # Type-to-filter: typeable field, menu narrows to matching models.
+                            editable=True,
+                            enable_filter=True,
+                            # Cap the menu height at ~14 visible rows (40px each
+                            # + 16px menu padding); the rest scrolls inside.
+                            menu_height=576,
                         ),
                         # Non-Musubi fields
                         create_dropdown(

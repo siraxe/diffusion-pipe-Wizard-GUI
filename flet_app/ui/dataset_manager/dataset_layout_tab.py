@@ -82,6 +82,42 @@ dataset_sort_controls_container: ft.Container | None = None
 # References to controls created in dataset_tab_layout that need external access
 dataset_dropdown_control_ref = ft.Ref[ft.Dropdown]()
 dataset_dropdown_disabled_by_refresh = False
+
+# --- Type-to-search on the dataset dropdown ---
+# Same trick as the Model Type dropdown: the client blanks the field's text
+# only via a value change, so on focus stash the selection and set value=None,
+# and on blur restore it if no new pick was made. The first keystroke after
+# opening then starts a fresh search instead of appending to the label.
+_dataset_pre_focus_value = {"v": None}
+
+
+def on_dataset_field_focus(e):
+    """Blank the field when it gains focus so typing replaces it."""
+    ctl = e.control
+    if ctl.value is not None:
+        _dataset_pre_focus_value["v"] = ctl.value
+    ctl.value = None
+
+
+def on_dataset_field_blur(e):
+    """Restore the previous selection when focus is lost without a pick.
+
+    Deferred a beat: picking a menu item fires blur just before its select
+    event, so restoring immediately would overwrite the pick. If the value
+    is still None after the delay, nothing was picked and we restore.
+    """
+    ctl = e.control
+    if ctl.value is None:
+        pg = e.page or ctl.page
+        if pg is not None:
+            pg.run_task(_dataset_restore_after_blur, ctl, _dataset_pre_focus_value["v"])
+
+
+async def _dataset_restore_after_blur(ctl: ft.Dropdown, prev):
+    await asyncio.sleep(0.15)
+    if ctl.value is None:
+        ctl.value = prev
+        ctl.update()
 dataset_add_captions_button_ref = ft.Ref[ft.Button]()
 dataset_delete_captions_button_ref = ft.Ref[ft.Button]()
 caption_model_dropdown_ref = ft.Ref[ft.Dropdown]()
@@ -3018,6 +3054,12 @@ def dataset_tab_layout(page=None):
         {name: name for name in folder_names},
         "Select your dataset",
         expand=True,
+        # Type-to-filter: the dropdown textfield becomes editable and the menu
+        # narrows to options matching what the user types (case-insensitive).
+        editable=True,
+        enable_filter=True,
+        on_focus=on_dataset_field_focus,
+        on_blur=on_dataset_field_blur,
     )
     dataset_dropdown_control_ref.current = dataset_dropdown_control
 

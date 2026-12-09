@@ -1,4 +1,6 @@
 """Model/trainer change handlers for the training config page."""
+import asyncio
+
 from .training_config_state import *  # noqa: F401,F403
 from .training_config_state import _convert_bool_value
 from . import training_config_state as _st
@@ -10,6 +12,44 @@ DATASET_BLOCKS = []
 def set_dataset_blocks(blocks):
     global DATASET_BLOCKS
     DATASET_BLOCKS = list(blocks)
+
+
+# --- Type-to-search on the Model Type dropdown ---
+# The client only rewrites the field's text through a value change, so on
+# focus we stash the current selection, set value=None (which blanks the
+# field), and on blur restore it if no new selection was made. Result: the
+# first keystroke after opening starts a fresh search instead of appending
+# to the selected label.
+_model_type_pre_focus_value = {"v": None}
+
+
+def on_model_type_focus(e):
+    """Blank the field when it gains focus so typing replaces it."""
+    ctl = e.control
+    if ctl.value is not None:
+        _model_type_pre_focus_value["v"] = ctl.value
+    ctl.value = None
+
+
+def on_model_type_blur(e):
+    """Restore the previous selection when focus is lost without a pick.
+
+    Deferred a beat: picking a menu item fires blur just before its select
+    event, so restoring immediately would overwrite the pick. If the value
+    is still None after the delay, nothing was picked and we restore.
+    """
+    ctl = e.control
+    if ctl.value is None:
+        pg = e.page or ctl.page
+        if pg is not None:
+            pg.run_task(_model_type_restore_after_blur, ctl, _model_type_pre_focus_value["v"])
+
+
+async def _model_type_restore_after_blur(ctl: ft.Dropdown, prev):
+    await asyncio.sleep(0.15)
+    if ctl.value is None:
+        ctl.value = prev
+        ctl.update()
 
 def _safe_set_value(ref, value):
     """Helper to safely set a Ref's value with minimal try/except clutter."""
