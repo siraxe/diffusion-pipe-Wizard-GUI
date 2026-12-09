@@ -1,6 +1,11 @@
 import flet as ft
 
 
+def _split_adapter_paths(value):
+    """Split a comma-separated adapter_path UI field value into individual paths."""
+    return [p.strip() for p in str(value).split(',') if p.strip()]
+
+
 def append_model_specific_lines(lines, get_value, model_type: str):
     """Append model-specific [model] lines to TOML output.
     Includes optional paths and per-model parameters.
@@ -125,8 +130,8 @@ def append_model_specific_lines(lines, get_value, model_type: str):
         bge_bool = str(bge).strip().lower() in ('1', 'true', 'yes', 'on') if not isinstance(bge, bool) else bge
         lines.append(f"bypass_guidance_embedding = {'true' if bge_bool else 'false'}")
 
-    # flux2 and klein variants
-    if mt in ('flux2', 'flux2_klein_4b', 'flux2_klein_9b'):
+    # flux2 and klein variants (flux3_klein/fibo2 share the same TOML field layout)
+    if mt in ('flux2', 'flux2_klein_4b', 'flux2_klein_9b', 'flux3_klein', 'flux3', 'fibo2'):
         # diffusion_model, vae, text_encoders, shift
         diffusion_model = get_value('diffusion_model', None)
         if diffusion_model and str(diffusion_model).strip():
@@ -139,13 +144,35 @@ def append_model_specific_lines(lines, get_value, model_type: str):
         text_encoders = get_value('text_encoders', None)
         if text_encoders and str(text_encoders).strip():
             expanded_te = expand_model_path(str(text_encoders))
-            # Save text_encoders as a list with path and type, like z_image does
+            # Save text_encoders as a list with path and type, like z_image does.
+            # Flux3 uses the Qwen3-VL-4B text encoder, loaded with type = 'flux3'.
+            # Fibo2 uses the same Qwen3-VL-4B file, loaded with type = 'fibo2'.
+            if mt.startswith('flux3'):
+                te_type = 'flux3'
+            elif mt == 'fibo2':
+                te_type = 'fibo2'
+            else:
+                te_type = 'flux2'
             lines.append(f"text_encoders = [")
-            lines.append(f"    {{path = '{expanded_te}', type = 'flux2'}}")
+            lines.append(f"    {{path = '{expanded_te}', type = '{te_type}'}}")
             lines.append(f"]")
         shift = get_value('shift', None)
         if _has(shift):
             lines.append(f"shift = {shift}")
+        # Fibo2 only: optional cap on the cached text length (unset = natural length).
+        if mt == 'fibo2':
+            text_length = get_value('text_length', None)
+            if _has(text_length):
+                lines.append(f"text_length = {text_length}")
+
+    # flux3 only: training-time conditioning jitter and paired shift of control/reference latents
+    if mt in ('flux3_klein', 'flux3'):
+        control_noise = get_value('control_noise', None)
+        if _has(control_noise):
+            lines.append(f"control_noise = {control_noise}")
+        paired_shift = get_value('paired_shift', None)
+        if _has(paired_shift):
+            lines.append(f"paired_shift = {paired_shift}")
 
     # krea2
     if mt == 'krea2':
@@ -163,6 +190,55 @@ def append_model_specific_lines(lines, get_value, model_type: str):
             lines.append(f"text_encoders = [")
             lines.append(f"    {{path = '{expanded_te}', type = 'krea2'}}")
             lines.append(f"]")
+
+    # qwen_image_2_1 (diffusion-pipe): ComfyUI-format files like z_image/flux2
+    if mt == 'qwen_image_2_1':
+        diffusion_model = get_value('diffusion_model', None)
+        if diffusion_model and str(diffusion_model).strip():
+            expanded_dm_path = expand_model_path(str(diffusion_model))
+            lines.append(f"diffusion_model = '{expanded_dm_path}'")
+        vae = get_value('vae', None)
+        if vae and str(vae).strip():
+            expanded_vae = expand_model_path(str(vae))
+            lines.append(f"vae = '{expanded_vae}'")
+        text_encoders = get_value('text_encoders', None)
+        if text_encoders and str(text_encoders).strip():
+            expanded_te = expand_model_path(str(text_encoders))
+            lines.append(f"text_encoders = [")
+            lines.append(f"    {{path = '{expanded_te}', type = 'qwen_image'}}")
+            lines.append(f"]")
+        # Optional training adapter (Comfy-format LoRA) merged into the base
+        # weights before training. diffusion-pipe's key is merge_adapters.
+        adapter_path = get_value('adapter_path', None)
+        if _has(adapter_path):
+            # Comma-separated value: each entry becomes its own merge_adapters
+            # entry, expanded to an absolute path.
+            adapters = _split_adapter_paths(adapter_path)
+            if adapters:
+                lines.append("merge_adapters = [" + ", ".join(
+                    f"'{expand_model_path(p)}'" for p in adapters
+                ) + "]")
+
+    # moss_image (diffusion-pipe): ComfyUI-format files. The text encoder is
+    # Qwen3.5-9B loaded with type = 'moss_image'.
+    if mt == 'moss_image':
+        diffusion_model = get_value('diffusion_model', None)
+        if diffusion_model and str(diffusion_model).strip():
+            expanded_dm_path = expand_model_path(str(diffusion_model))
+            lines.append(f"diffusion_model = '{expanded_dm_path}'")
+        vae = get_value('vae', None)
+        if vae and str(vae).strip():
+            expanded_vae = expand_model_path(str(vae))
+            lines.append(f"vae = '{expanded_vae}'")
+        text_encoders = get_value('text_encoders', None)
+        if text_encoders and str(text_encoders).strip():
+            expanded_te = expand_model_path(str(text_encoders))
+            lines.append(f"text_encoders = [")
+            lines.append(f"    {{path = '{expanded_te}', type = 'moss_image'}}")
+            lines.append(f"]")
+        shift = get_value('shift', None)
+        if _has(shift):
+            lines.append(f"shift = {shift}")
 
     # minimax_h3 (diffusion-pipe): ComfyUI-format files + audio VAE + cfg.
     # The audio VAE lives in the vae_audio_path UI field but is written as
@@ -185,6 +261,24 @@ def append_model_specific_lines(lines, get_value, model_type: str):
             lines.append(f"text_encoders = [")
             lines.append(f"    {{path = '{expanded_te}', type = 'minimax'}}")
             lines.append(f"]")
+        # Optional training adapter (Comfy-format LoRA) merged into the base
+        # weights before training. diffusion-pipe's key is merge_adapters.
+        adapter_path = get_value('adapter_path', None)
+        if _has(adapter_path):
+            # Comma-separated value: each entry becomes its own merge_adapters
+            # entry, expanded to an absolute path.
+            adapters = _split_adapter_paths(adapter_path)
+            if adapters:
+                lines.append("merge_adapters = [" + ", ".join(
+                    f"'{expand_model_path(p)}'" for p in adapters
+                ) + "]")
+        # train_audio checkbox: when unchecked, write train_audio = false for
+        # video-only training (the trainer defaults to true, so the key is
+        # only written when audio training is disabled).
+        train_audio = get_value('train_audio', True)
+        ta_bool = train_audio if isinstance(train_audio, bool) else str(train_audio).strip().lower() in ('1', 'true', 'yes', 'on')
+        if not ta_bool:
+            lines.append("train_audio = false")
         shift = get_value('shift', None)
         if _has(shift):
             lines.append(f"shift = {shift}")
@@ -193,8 +287,47 @@ def append_model_specific_lines(lines, get_value, model_type: str):
             lines.append(f"image_shift = {image_shift}")
         cfg_val = get_value('cfg', None)
         if _has(cfg_val):
-            lines.append(f"# CFG-augmented training to preserve distillation. Use either this or a training adapter (not both).")
-            lines.append(f"cfg = {cfg_val}")
+            if _has(adapter_path):
+                # A training adapter already restores CFG-free guidance, so
+                # CFG-augmented training is disabled (docs: use either this or
+                # a training adapter, not both). Without the key the trainer
+                # defaults cfg to 1.0.
+                lines.append(f"# Training adapter in use: CFG-augmented training disabled (was cfg = {cfg_val}).")
+                lines.append(f"#cfg = {cfg_val}")
+            else:
+                lines.append(f"# CFG-augmented training to preserve distillation. Use either this or a training adapter (not both).")
+                lines.append(f"cfg = {cfg_val}")
+
+    # minimax_h3_image (diffusion-pipe): stills-only sibling of minimax_h3.
+    # ComfyUI-format files, no audio VAE, no shift/cfg (training/sampling
+    # timesteps come from the checkpoint's own 6-sigma PDD grid). Optional
+    # Comfy-format training adapter like qwen_image_2_1.
+    if mt == 'minimax_h3_image':
+        diffusion_model = get_value('diffusion_model', None)
+        if diffusion_model and str(diffusion_model).strip():
+            expanded_dm_path = expand_model_path(str(diffusion_model))
+            lines.append(f"diffusion_model = '{expanded_dm_path}'")
+        vae = get_value('vae', None)
+        if vae and str(vae).strip():
+            expanded_vae = expand_model_path(str(vae))
+            lines.append(f"vae = '{expanded_vae}'")
+        text_encoders = get_value('text_encoders', None)
+        if text_encoders and str(text_encoders).strip():
+            expanded_te = expand_model_path(str(text_encoders))
+            lines.append(f"text_encoders = [")
+            lines.append(f"    {{path = '{expanded_te}', type = 'minimax'}}")
+            lines.append(f"]")
+        # Optional training adapter (Comfy-format LoRA) merged into the base
+        # weights before training. diffusion-pipe's key is merge_adapters.
+        adapter_path = get_value('adapter_path', None)
+        if _has(adapter_path):
+            # Comma-separated value: each entry becomes its own merge_adapters
+            # entry, expanded to an absolute path.
+            adapters = _split_adapter_paths(adapter_path)
+            if adapters:
+                lines.append("merge_adapters = [" + ", ".join(
+                    f"'{expand_model_path(p)}'" for p in adapters
+                ) + "]")
 
     # hidream
     if mt == 'hidream':
@@ -371,12 +504,23 @@ def populate_label_vals_from_model(model_dict: dict, label_vals: dict) -> str:
                         label_vals['text_encoders'] = collapse_model_path(first_encoder)
                 elif isinstance(text_encoders_val, str):
                     label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
+            # [model] merge_adapters -> adapter_path UI field (optional
+            # Comfy-format training adapter(s) merged into the base weights;
+            # multiple entries are comma-joined for the single UI field).
+            merge_adapters = model_dict.get('merge_adapters')
+            if isinstance(merge_adapters, list) and len(merge_adapters) > 0:
+                label_vals['adapter_path'] = ', '.join(collapse_model_path(str(m)) for m in merge_adapters)
+            elif isinstance(merge_adapters, str) and merge_adapters.strip():
+                label_vals['adapter_path'] = collapse_model_path(merge_adapters)
             if 'shift' in model_dict:
                 label_vals['shift'] = model_dict.get('shift')
             if 'image_shift' in model_dict:
                 label_vals['image_shift'] = model_dict.get('image_shift')
             if 'cfg' in model_dict:
                 label_vals['cfg'] = model_dict.get('cfg')
+            # train_audio TOML key -> train_audio checkbox (default true when absent)
+            if 'train_audio' in model_dict:
+                label_vals['train_audio'] = bool(model_dict.get('train_audio', True))
         else:
             # musubi minimaxH3
             if 'model_path' in model_dict:
@@ -399,8 +543,8 @@ def populate_label_vals_from_model(model_dict: dict, label_vals: dict) -> str:
             label_vals['flux_shift'] = model_dict.get('flux_shift')
         if 'bypass_guidance_embedding' in model_dict:
             label_vals['bypass_g_emb'] = model_dict.get('bypass_guidance_embedding')
-    elif mt_lower in ('flux2', 'flux2_klein_4b', 'flux2_klein_9b'):
-        # flux2 uses custom field names similar to z_image
+    elif mt_lower in ('flux2', 'flux2_klein_4b', 'flux2_klein_9b', 'flux3_klein', 'flux3', 'fibo2'):
+        # flux2/flux3/fibo2 use custom field names similar to z_image
         if 'diffusion_model' in model_dict:
             label_vals['diffusion_model'] = collapse_model_path(model_dict.get('diffusion_model'))
         if 'vae' in model_dict:
@@ -420,6 +564,14 @@ def populate_label_vals_from_model(model_dict: dict, label_vals: dict) -> str:
                 label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
         if 'shift' in model_dict:
             label_vals['shift'] = model_dict.get('shift')
+        # text_length is fibo2-only
+        if mt_lower == 'fibo2' and 'text_length' in model_dict:
+            label_vals['text_length'] = model_dict.get('text_length')
+        # control_noise/paired_shift are flux3-only
+        if mt_lower in ('flux3_klein', 'flux3') and 'control_noise' in model_dict:
+            label_vals['control_noise'] = model_dict.get('control_noise')
+        if mt_lower in ('flux3_klein', 'flux3') and 'paired_shift' in model_dict:
+            label_vals['paired_shift'] = model_dict.get('paired_shift')
     elif mt_lower == 'krea2':
         # krea2 uses same field pattern as flux2 (diffusion_model, vae, text_encoders)
         if 'diffusion_model' in model_dict:
@@ -436,6 +588,73 @@ def populate_label_vals_from_model(model_dict: dict, label_vals: dict) -> str:
                     label_vals['text_encoders'] = collapse_model_path(first_encoder)
             elif isinstance(text_encoders_val, str):
                 label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
+    elif mt_lower == 'minimax_h3_image':
+        # minimax_h3_image uses same field pattern as qwen_image_2_1
+        # (diffusion_model, vae, text_encoders + optional training adapter)
+        if 'diffusion_model' in model_dict:
+            label_vals['diffusion_model'] = collapse_model_path(model_dict.get('diffusion_model'))
+        if 'vae' in model_dict:
+            label_vals['vae'] = collapse_model_path(model_dict.get('vae'))
+        if 'text_encoders' in model_dict:
+            text_encoders_val = model_dict.get('text_encoders')
+            if isinstance(text_encoders_val, list) and len(text_encoders_val) > 0:
+                first_encoder = text_encoders_val[0]
+                if isinstance(first_encoder, dict) and 'path' in first_encoder:
+                    label_vals['text_encoders'] = collapse_model_path(first_encoder['path'])
+                elif isinstance(first_encoder, str):
+                    label_vals['text_encoders'] = collapse_model_path(first_encoder)
+            elif isinstance(text_encoders_val, str):
+                label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
+        # [model] merge_adapters (or legacy 'adapter') -> adapter_path UI field
+        merge_adapters = model_dict.get('merge_adapters')
+        if isinstance(merge_adapters, list) and len(merge_adapters) > 0:
+            label_vals['adapter_path'] = ', '.join(collapse_model_path(str(m)) for m in merge_adapters)
+        elif isinstance(merge_adapters, str) and merge_adapters.strip():
+            label_vals['adapter_path'] = collapse_model_path(merge_adapters)
+        elif 'adapter' in model_dict:
+            label_vals['adapter_path'] = collapse_model_path(model_dict.get('adapter'))
+    elif mt_lower in ('qwen_image_2_1', 'qwen_image_2.1'):
+        # qwen_image_2_1 uses same field pattern as flux2 (diffusion_model, vae, text_encoders)
+        if 'diffusion_model' in model_dict:
+            label_vals['diffusion_model'] = collapse_model_path(model_dict.get('diffusion_model'))
+        if 'vae' in model_dict:
+            label_vals['vae'] = collapse_model_path(model_dict.get('vae'))
+        if 'text_encoders' in model_dict:
+            text_encoders_val = model_dict.get('text_encoders')
+            if isinstance(text_encoders_val, list) and len(text_encoders_val) > 0:
+                first_encoder = text_encoders_val[0]
+                if isinstance(first_encoder, dict) and 'path' in first_encoder:
+                    label_vals['text_encoders'] = collapse_model_path(first_encoder['path'])
+                elif isinstance(first_encoder, str):
+                    label_vals['text_encoders'] = collapse_model_path(first_encoder)
+            elif isinstance(text_encoders_val, str):
+                label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
+        # [model] merge_adapters (or legacy 'adapter') -> adapter_path UI field
+        merge_adapters = model_dict.get('merge_adapters')
+        if isinstance(merge_adapters, list) and len(merge_adapters) > 0:
+            label_vals['adapter_path'] = ', '.join(collapse_model_path(str(m)) for m in merge_adapters)
+        elif isinstance(merge_adapters, str) and merge_adapters.strip():
+            label_vals['adapter_path'] = collapse_model_path(merge_adapters)
+        elif 'adapter' in model_dict:
+            label_vals['adapter_path'] = collapse_model_path(model_dict.get('adapter'))
+    elif mt_lower == 'moss_image':
+        # moss_image uses the same field pattern as flux2/qwen_image_2_1
+        if 'diffusion_model' in model_dict:
+            label_vals['diffusion_model'] = collapse_model_path(model_dict.get('diffusion_model'))
+        if 'vae' in model_dict:
+            label_vals['vae'] = collapse_model_path(model_dict.get('vae'))
+        if 'text_encoders' in model_dict:
+            text_encoders_val = model_dict.get('text_encoders')
+            if isinstance(text_encoders_val, list) and len(text_encoders_val) > 0:
+                first_encoder = text_encoders_val[0]
+                if isinstance(first_encoder, dict) and 'path' in first_encoder:
+                    label_vals['text_encoders'] = collapse_model_path(first_encoder['path'])
+                elif isinstance(first_encoder, str):
+                    label_vals['text_encoders'] = collapse_model_path(first_encoder)
+            elif isinstance(text_encoders_val, str):
+                label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
+        if 'shift' in model_dict:
+            label_vals['shift'] = model_dict.get('shift')
     elif mt_lower == 'sd3':
         if 'flux_shift' in model_dict:
             label_vals['flux_shift'] = model_dict.get('flux_shift')
@@ -545,7 +764,7 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
             pass
     is_musubi_trainer = (trainer_val == 'musubi')
 
-    is_wan22 = is_auraflow = is_chroma = is_flux = is_flux2 = is_sd3 = is_ltx = is_ltx2 = is_lumina = is_sdxl = is_longcat = is_hunyuan_video = is_wan = is_z_image = is_anima = is_krea2 = is_minimax_h3 = False
+    is_wan22 = is_auraflow = is_chroma = is_flux = is_flux2 = is_flux3 = is_fibo2 = is_sd3 = is_ltx = is_ltx2 = is_lumina = is_sdxl = is_longcat = is_hunyuan_video = is_wan = is_z_image = is_anima = is_krea2 = is_minimax_h3 = is_qwen_image_2_1 = is_moss_image = False
     try:
         mt = str(label_vals.get('Model Type', '')).strip().lower()
         is_wan22 = (mt == 'wan22')
@@ -553,7 +772,13 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
         is_chroma = (mt == 'chroma')
         is_flux = (mt == 'flux')
         is_flux2 = (mt in ('flux2', 'flux2_klein_4b', 'flux2_klein_9b'))
+        is_flux3 = (mt in ('flux3_klein', 'flux3'))
+        is_fibo2 = (mt == 'fibo2')
         is_krea2 = (mt == 'krea2')
+        # minimax_h3_image shares qwen_image_2_1's visibility behavior:
+        # flux2-row paths + optional adapter at full width, no shift field.
+        is_qwen_image_2_1 = (mt in ('qwen_image_2_1', 'qwen_image_2.1', 'minimax_h3_image'))
+        is_moss_image = (mt in ('moss_image', 'moss-image'))
         is_sd3 = (mt == 'sd3')
         is_ltx = (mt in ('ltx-video', 'ltx', 'ltx-video-2'))
         is_ltx2 = (mt == 'ltx-video-2')
@@ -583,7 +808,11 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
             is_chroma = is_chroma or (curv == 'chroma')
             is_flux = is_flux or (curv == 'flux')
             is_flux2 = is_flux2 or (curv in ('flux2', 'flux2_klein_4b', 'flux2_klein_9b'))
+            is_flux3 = is_flux3 or (curv in ('flux3_klein', 'flux3'))
+            is_fibo2 = is_fibo2 or (curv == 'fibo2')
             is_krea2 = is_krea2 or (curv == 'krea2')
+            is_qwen_image_2_1 = is_qwen_image_2_1 or (curv in ('qwen_image_2_1', 'qwen_image_2.1', 'minimax_h3_image'))
+            is_moss_image = is_moss_image or (curv in ('moss_image', 'moss-image'))
             is_sd3 = is_sd3 or (curv == 'sd3')
             is_ltx = is_ltx or (curv in ('ltx-video', 'ltx', 'ltx-video-2'))
             is_ltx2 = is_ltx2 or (curv == 'ltx-video-2')
@@ -705,14 +934,81 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
     try:
         from flet_app.ui.pages.training_config import update_flux2_fields_visibility
         update_flux2_fields_visibility(
-            is_flux2 or is_krea2 or is_minimax_h3_dpipe,
+            is_flux2 or is_krea2 or is_flux3 or is_fibo2 or is_minimax_h3_dpipe or is_qwen_image_2_1 or is_moss_image,
             label_vals.get('diffusion_model'),
             label_vals.get('vae'),
             label_vals.get('text_encoders'),
-            label_vals.get('shift'),
+            label_vals.get('shift') if not is_qwen_image_2_1 else None,
         )
     except Exception:
         pass
+
+    # flux3 (diffusion-pipe): control_noise/paired_shift sit in the shared flux2
+    # row but are not among the fields the helper above force-shows; show them
+    # explicitly so they appear on first load (same reason as the minimax
+    # image_shift/cfg block).
+    if is_flux3:
+        try:
+            from flet_app.ui.pages.training_config import (
+                control_noise_field_ref,
+                paired_shift_field_ref,
+            )
+            for ref, key in ((control_noise_field_ref, 'control_noise'), (paired_shift_field_ref, 'paired_shift')):
+                if ref and ref.current:
+                    ref.current.visible = True
+                    val = label_vals.get(key)
+                    if val is not None:
+                        ref.current.value = str(val)
+                    if ref.current.page:
+                        ref.current.page.update()
+        except Exception:
+            pass
+
+    # fibo2: text_length sits in the shared flux2 row but is not among the
+    # fields update_flux2_fields_visibility force-shows; show it explicitly so
+    # it appears on first load and apply the value from the TOML.
+    if is_fibo2:
+        try:
+            from flet_app.ui.pages.training_config import text_length_field_ref
+            if text_length_field_ref and text_length_field_ref.current:
+                text_length_field_ref.current.visible = True
+                val = label_vals.get('text_length')
+                if val is not None:
+                    text_length_field_ref.current.value = str(val)
+                if text_length_field_ref.current.page:
+                    text_length_field_ref.current.page.update()
+        except Exception:
+            pass
+
+    # qwen_image_2_1 doesn't use the shared shift field; hide it after the
+    # shared flux2-row visibility pass above (which force-shows it).
+    if is_qwen_image_2_1:
+        try:
+            from flet_app.ui.pages.training_config import flux2_shift_field_ref
+            if flux2_shift_field_ref and flux2_shift_field_ref.current:
+                flux2_shift_field_ref.current.visible = False
+                if flux2_shift_field_ref.current.page:
+                    flux2_shift_field_ref.current.page.update()
+        except Exception:
+            pass
+        # adapter_path lives on the (hidden) model_path row; force it visible
+        # at full width together with its row.
+        try:
+            from flet_app.ui.pages.training_config import (
+                adapter_path_field_ref,
+                checkpoint_row_ref,
+            )
+            if adapter_path_field_ref and adapter_path_field_ref.current:
+                adapter_path_field_ref.current.visible = True
+                adapter_path_field_ref.current.col = 12
+                if adapter_path_field_ref.current.page:
+                    adapter_path_field_ref.current.page.update()
+            if checkpoint_row_ref and checkpoint_row_ref.current:
+                checkpoint_row_ref.current.visible = True
+                if checkpoint_row_ref.current.page:
+                    checkpoint_row_ref.current.page.update()
+        except Exception:
+            pass
 
     # MiniMax H3 (diffusion-pipe): audio VAE (vae_audio_path field), image_shift
     # and cfg live outside the shared flux2 row fields, force them visible + valued.
@@ -722,11 +1018,14 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
                 vae_audio_path_field_ref,
                 image_shift_field_ref,
                 cfg_field_ref,
+                adapter_path_field_ref,
+                checkpoint_row_ref,
             )
             for ref, val in (
                 (vae_audio_path_field_ref, label_vals.get('vae_audio_path')),
                 (image_shift_field_ref, label_vals.get('image_shift')),
                 (cfg_field_ref, label_vals.get('cfg')),
+                (adapter_path_field_ref, label_vals.get('adapter_path')),
             ):
                 if ref and ref.current:
                     ref.current.visible = True
@@ -734,5 +1033,15 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
                         ref.current.value = str(val)
                     if ref.current.page:
                         ref.current.page.update()
+            # adapter_path lives on the (hidden) model_path row; force it
+            # visible at full width together with its row.
+            if adapter_path_field_ref and adapter_path_field_ref.current:
+                adapter_path_field_ref.current.col = 12
+                if adapter_path_field_ref.current.page:
+                    adapter_path_field_ref.current.page.update()
+            if checkpoint_row_ref and checkpoint_row_ref.current:
+                checkpoint_row_ref.current.visible = True
+                if checkpoint_row_ref.current.page:
+                    checkpoint_row_ref.current.page.update()
         except Exception:
             pass

@@ -106,6 +106,9 @@ time_remap_speed_textfield_ref = ft.Ref[ft.TextField]()  # Time Remap speed mult
 pyscenedetect_threshold_textfield_ref = ft.Ref[ft.TextField]()  # PySceneDetect threshold
 pyscenedetect_minlen_textfield_ref = ft.Ref[ft.TextField]()  # PySceneDetect min scene length
 pyscenedetect_combos_checkbox_ref = ft.Ref[ft.Checkbox]()  # PySceneDetect combos checkbox
+tframe_every_textfield_ref = ft.Ref[ft.TextField]()  # Split to tframes: interval
+max_tframes_textfield_ref = ft.Ref[ft.TextField]()  # Split to tframes: max images
+tframe_prefix_textfield_ref = ft.Ref[ft.TextField]()  # Split to tframes: caption prefix
 
 # ======================================================================================
 # Page State Initialization (Per-tab independent state)
@@ -1580,19 +1583,6 @@ def _build_misc_section():
         pyscenedetect_combos_checkbox,
     ], spacing=5)
 
-    # Create "Create 1st frame control" button
-    create_first_frame_button = create_styled_button(
-        "Create 1st frame control",
-        tooltip="Create frozen videos using first frame in control/ folder",
-        expand=True,
-        on_click=_on_create_first_frame_control_click,
-        button_style=ft.ButtonStyle(
-            text_style=ft.TextStyle(size=10),
-            shape=ft.RoundedRectangleBorder(radius=3)
-        ),
-        height=30
-    )
-
     return build_expansion_tile(
         title="4. Misc",
         controls=[
@@ -1606,8 +1596,80 @@ def _build_misc_section():
             ft.Divider(thickness=1),
             pyscenedetect_controls_section,
             pyscenedetect_options_row,
-            ft.Divider(thickness=1),
+        ],
+        initially_expanded=False,
+    )
+
+def _build_misc_video_section():
+    """Build the '5. Misc video' section with video control tools"""
+    # Create "Create 1st frame control" button
+    create_first_frame_button = create_styled_button(
+        "Create 1st frame control",
+        tooltip="Create frozen videos using first frame in control/ folder",
+        expand=True,
+        on_click=_on_create_first_frame_control_click,
+        button_style=ft.ButtonStyle(
+            text_style=ft.TextStyle(size=10),
+            shape=ft.RoundedRectangleBorder(radius=3)
+        ),
+        height=30
+    )
+
+    # Create "Split to tframes" button with "tframe every:" input
+    tframe_every_textfield = create_textfield(
+        "tframe every:",
+        "1.0",
+        hint_text="Interval (e.g. 1.0)",
+        expand=True,
+        col=6,
+        ref=tframe_every_textfield_ref,
+    )
+    split_to_tframes_button = create_styled_button(
+        "Split to tframes",
+        tooltip="Split videos to tframes",
+        expand=True,
+        on_click=_on_split_to_tframes_click,
+        button_style=ft.ButtonStyle(
+            text_style=ft.TextStyle(size=10),
+            shape=ft.RoundedRectangleBorder(radius=3)
+        ),
+        height=30
+    )
+    max_tframes_textfield = create_textfield(
+        "max_tframes:",
+        "5",
+        hint_text="Max images to extract",
+        expand=True,
+        col=6,
+        ref=max_tframes_textfield_ref,
+    )
+    tframe_prefix_textfield = create_textfield(
+        "tframe_prefix:",
+        "Timestamp timeX , ",
+        hint_text="Prefix for caption txt files (timeX = timestamp)",
+        expand=True,
+        col=12,
+        ref=tframe_prefix_textfield_ref,
+    )
+    split_to_tframes_inputs_row = ft.ResponsiveRow([
+        ft.Container(content=tframe_every_textfield, col=6),
+        ft.Container(content=max_tframes_textfield, col=6),
+    ], spacing=5)
+    split_to_tframes_prefix_row = ft.ResponsiveRow([
+        ft.Container(content=tframe_prefix_textfield, col=12),
+    ], spacing=5)
+    split_to_tframes_button_row = ft.ResponsiveRow([
+        ft.Container(content=split_to_tframes_button, col=12),
+    ], spacing=5)
+
+    return build_expansion_tile(
+        title="5. Misc video",
+        controls=[
             create_first_frame_button,
+            ft.Divider(thickness=1),
+            split_to_tframes_inputs_row,
+            split_to_tframes_prefix_row,
+            split_to_tframes_button_row,
         ],
         initially_expanded=False,
     )
@@ -2261,6 +2323,226 @@ def _on_create_first_frame_control_click(e: ft.ControlEvent):
 
     except Exception as ex:
         print(f"Error in create first frame control: {ex}")
+        import traceback
+        traceback.print_exc()
+        e.page.snack_bar = ft.SnackBar(
+            ft.Text(f"Error: {str(ex)}"),
+            open=True
+        )
+        e.page.update()
+
+def _on_split_to_tframes_click(e: ft.ControlEvent):
+    """Handle Split to tframes button click - extracts frames as images at every t interval.
+
+    tframe_every is in seconds (e.g. 1.0 = 1 second = 24th frame at 24fps, 0.5 = 12th frame).
+    The 1st frame (t=0) is always saved. Frames are saved in the video's directory,
+    named {video_name}_t_0.0.png, {video_name}_t_0.5.png, etc. based on the timestamp.
+    """
+    print("Split to tframes button clicked!")
+
+    try:
+        import subprocess
+        import threading
+        from pathlib import Path
+
+        # Read the raw string to determine decimal precision for filenames (e.g. "0.5" -> 1 decimal)
+        raw_value = ""
+        try:
+            raw_value = tframe_every_textfield_ref.current.value if tframe_every_textfield_ref and tframe_every_textfield_ref.current else ""
+        except Exception:
+            raw_value = ""
+        raw_value = (raw_value or "").strip()
+
+        try:
+            tframe_every = float(raw_value) if raw_value else 1.0
+        except ValueError:
+            e.page.snack_bar = ft.SnackBar(ft.Text("Please enter a valid tframe number."), open=True)
+            e.page.update()
+            return
+
+        if tframe_every <= 0:
+            e.page.snack_bar = ft.SnackBar(ft.Text("tframe must be a positive number"), open=True)
+            e.page.update()
+            return
+
+        # Determine decimals for filename suffix (e.g. 0.5 -> 1 -> "_t_0.0", "_t_0.5", "_t_1.0")
+        decimals = len(raw_value.split(".")[1]) if "." in raw_value else 1
+
+        # Read max_tframes value (limits how many images to extract per video, for long videos)
+        try:
+            max_tframes = int(max_tframes_textfield_ref.current.value) if max_tframes_textfield_ref and max_tframes_textfield_ref.current.value else 5
+            if max_tframes < 1:
+                max_tframes = 1
+        except (ValueError, AttributeError):
+            max_tframes = 5
+            print("Invalid max_tframes value, using default: 5")
+
+        # Read caption prefix template (timeX is replaced with the frame timestamp, e.g. 00:00.50)
+        try:
+            tframe_prefix = tframe_prefix_textfield_ref.current.value if tframe_prefix_textfield_ref and tframe_prefix_textfield_ref.current.value else "Timestamp timeX , "
+        except AttributeError:
+            tframe_prefix = "Timestamp timeX , "
+
+        print(f"Split to tframes parameters: tframe_every={tframe_every}, decimals={decimals}, max_tframes={max_tframes}, prefix='{tframe_prefix}'")
+
+        # Initialize page state and get selected videos
+        _initialize_page_state(e.page)
+
+        # Get selected videos directly from page state
+        selected_set = e.page.selected_thumbnails_set if hasattr(e.page, 'selected_thumbnails_set') else set()
+
+        # If no videos selected, use all videos from page
+        if not selected_set:
+            selected_videos = e.page.video_files_list if hasattr(e.page, 'video_files_list') else []
+            print(f"No videos selected, processing all {len(selected_videos)} videos")
+        else:
+            selected_videos = list(selected_set)
+            print(f"Processing {len(selected_videos)} selected videos")
+
+        if not selected_videos:
+            e.page.snack_bar = ft.SnackBar(
+                ft.Text("No videos found to process"),
+                open=True
+            )
+            e.page.update()
+            return
+
+        # Get FFmpeg path
+        from flet_app.ui_popups import video_player_utils as vpu
+        ffmpeg_exe = vpu._get_ffmpeg_exe_path()
+        ffprobe_exe = ffmpeg_exe.replace('ffmpeg', 'ffprobe')
+
+        def process_video(video_path):
+            """Extract frames at every tframe_every seconds (always including t=0) for one video"""
+            try:
+                video_path = Path(video_path)
+                video_name = video_path.stem
+
+                # Probe video duration
+                probe_cmd = [
+                    ffprobe_exe,
+                    '-v', 'error',
+                    '-show_entries', 'format=duration',
+                    '-of', 'json',
+                    str(video_path)
+                ]
+                probe_result = subprocess.run(probe_cmd, capture_output=True, text=True)
+                if probe_result.returncode != 0:
+                    return {"status": "error", "video": video_name, "error": "Failed to probe video"}
+
+                video_info = json.loads(probe_result.stdout)
+                duration = float(video_info.get('format', {}).get('duration', 0.0))
+
+                # Build list of timestamps: always include 0.0 (first frame), then every
+                # tframe_every seconds, capped at max_tframes images (for long videos)
+                timestamps = []
+                t = 0.0
+                while t < duration and len(timestamps) < max_tframes:
+                    timestamps.append(round(t, 6))
+                    t += tframe_every
+
+                # Load video's caption file once (if it exists) so we can create matching txt files
+                caption_path = video_path.with_suffix(".txt")
+                caption_content = None
+                if caption_path.exists():
+                    try:
+                        with open(caption_path, "r", encoding="utf-8") as f:
+                            caption_content = f.read().strip()
+                    except Exception as read_ex:
+                        print(f"Error reading caption for {video_name}: {read_ex}")
+
+                # Format timestamp as MM:SS.CC (e.g. 0.0 -> 00:00.00, 0.5 -> 00:00.50, 61.25 -> 01:01.25)
+                def _format_timestamp(t_val: float) -> str:
+                    minutes = int(t_val // 60)
+                    seconds = int(t_val % 60)
+                    centis = int(round((t_val - int(t_val)) * 100))
+                    if centis == 100:  # handle floating point edge (e.g. 0.999 -> 99.9)
+                        centis = 0
+                        seconds += 1
+                    if seconds == 60:
+                        seconds = 0
+                        minutes += 1
+                    return f"{minutes:02d}:{seconds:02d}.{centis:02d}"
+
+                extracted = 0
+                errors = 0
+                for t in timestamps:
+                    # Filename suffix based on the timestamp, e.g. _t_0.0, _t_0.5, _t_1.0
+                    output_path = video_path.parent / f"{video_name}_t_{t:.{decimals}f}.png"
+
+                    extract_cmd = [
+                        ffmpeg_exe, '-y',
+                        '-ss', f"{t:.6f}",
+                        '-i', str(video_path),
+                        '-frames:v', '1',
+                        '-q:v', '2',
+                        str(output_path)
+                    ]
+
+                    extract_result = subprocess.run(extract_cmd, capture_output=True, text=True)
+                    if extract_result.returncode == 0 and output_path.exists():
+                        extracted += 1
+
+                        # Create matching caption txt (image name + .txt) if video has a caption
+                        if caption_content:
+                            prefix = tframe_prefix.replace("timeX", _format_timestamp(t))
+                            txt_output_path = output_path.with_suffix(".txt")
+                            try:
+                                with open(txt_output_path, "w", encoding="utf-8") as f:
+                                    f.write(f"{prefix}{caption_content}")
+                            except Exception as write_ex:
+                                print(f"Error writing caption for {output_path.name}: {write_ex}")
+                    else:
+                        errors += 1
+                        print(f"FFmpeg error extracting t={t} from {video_name}: {extract_result.stderr[:200]}")
+
+                if extracted == 0:
+                    return {"status": "error", "video": video_name, "error": "No frames extracted"}
+
+                return {"status": "success", "video": video_name, "extracted": extracted, "errors": errors}
+
+            except Exception as ex:
+                return {"status": "error", "video": Path(video_path).name, "error": str(ex)}
+
+        # Process all videos in a thread
+        results = []
+        total_videos = len(selected_videos)
+
+        def run_processing():
+            nonlocal results
+            print(f"Starting Split to tframes on {total_videos} video(s)...")
+            for i, video_path in enumerate(selected_videos):
+                print(f"Processing video {i+1}/{total_videos}: {video_path}")
+                result = process_video(video_path)
+                print(f"Result: {result}")
+                results.append(result)
+
+                # Update progress
+                e.page.snack_bar = ft.SnackBar(
+                    ft.Text(f"Split to tframes {i+1}/{total_videos}: {result.get('video', 'Unknown')} - {result.get('status', 'unknown')}"),
+                    open=True
+                )
+                e.page.update()
+
+            # Final summary
+            success_count = sum(1 for r in results if r['status'] == 'success')
+            total_extracted = sum(r.get('extracted', 0) for r in results if r['status'] == 'success')
+            error_count = sum(1 for r in results if r['status'] == 'error')
+            print(f"Split to tframes complete: {success_count} success, {error_count} errors, {total_extracted} frames")
+
+            summary = f"Done! Videos: {success_count}, Frames extracted: {total_extracted}, Errors: {error_count}"
+            e.page.snack_bar = ft.SnackBar(ft.Text(summary), open=True)
+            e.page.update()
+
+            # Refresh thumbnails
+            if thumbnails_grid_ref and thumbnails_grid_ref.current:
+                e.page.run_task(update_thumbnails, page_ctx=e.page, grid_control=thumbnails_grid_ref.current, force_refresh=True)
+
+        thread = threading.Thread(target=run_processing, daemon=False)
+        thread.start()
+
+    except Exception as ex:
+        print(f"Error in split to tframes: {ex}")
         import traceback
         traceback.print_exc()
         e.page.snack_bar = ft.SnackBar(
@@ -3159,6 +3441,8 @@ def dataset_tab_layout(page=None):
 
     misc_section = _build_misc_section()
 
+    misc_video_section = _build_misc_video_section()
+
     # Build dataset creation section
     dataset_creation_section = _build_dataset_creation_section(dataset_name_textfield, add_dataset_button)
 
@@ -3168,7 +3452,8 @@ def dataset_tab_layout(page=None):
         captioning_section,
         latent_test_section,
         batch_section,
-        misc_section
+        misc_section,
+        misc_video_section
     ], spacing=3, width=200, alignment=ft.MainAxisAlignment.START)
 
     bottom_app_bar = _build_bottom_status_bar()

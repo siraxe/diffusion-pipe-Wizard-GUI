@@ -474,14 +474,15 @@ class MMH3Run(CommandBuilder):
 
         # ------------------------------------------------------------------
         # H3-specific training mode
-        # Map 'i2va' to 'fl2va' (same checkpoint, different conditioning packing)
+        # Map 'i2va'/'l2va' to 'fl2va' (same checkpoint, different conditioning)
         # ------------------------------------------------------------------
         h3_mode = self._get(training_strategy, "h3_training_mode", DEFAULTS["h3_training_mode"])
         if h3_mode:
             h3_mode_str = str(h3_mode).strip().lower()
-            # i2va and t2va use the same FL2VA checkpoint; slider variants are
+            # i2va, t2va and l2va use the same FL2VA checkpoint (the task is
+            # carried by the cached text outputs); slider variants are
             # presented as fl2va (the slider trainer requires it)
-            if h3_mode_str in ("i2va", "t2va", "img_slider", "txt_slider", "visual_slider"):
+            if h3_mode_str in ("i2va", "t2va", "l2va", "img_slider", "txt_slider", "visual_slider"):
                 h3_mode_str = "fl2va"
             cmd.extend(["--h3_training_mode", h3_mode_str])
 

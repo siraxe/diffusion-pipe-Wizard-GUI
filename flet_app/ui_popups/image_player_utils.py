@@ -6,19 +6,68 @@ import numpy as np
 from typing import Tuple, List, Dict, Any, Optional, Union
 
 # Control Image Helper Functions
+
+# Media extensions considered when matching a control/original pair whose
+# formats differ (e.g. original.png paired with control/foo.jpg).
+MEDIA_EXTENSIONS = [
+    '.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tiff', '.tif', '.gif',
+    '.mp4', '.mov', '.avi', '.mkv', '.webm',
+]
+
+def _find_sibling_by_stem(directory: str, stem: str, exclude_path: Optional[str] = None) -> Optional[str]:
+    """
+    Find an existing file in `directory` whose name (minus extension) matches
+    `stem`, preferring the exact extension order of MEDIA_EXTENSIONS.
+    Returns None if no match exists.
+    """
+    try:
+        stem_lower = stem.lower()
+        entries = os.listdir(directory)
+    except Exception:
+        return None
+
+    exclude_lower = os.path.basename(exclude_path).lower() if exclude_path else None
+
+    # Prefer a well-known media extension first (png/jpg/...), then any remaining file
+    candidates = []
+    for entry in entries:
+        if exclude_lower is not None and entry.lower() == exclude_lower:
+            continue
+        e_stem, e_ext = os.path.splitext(entry)
+        if e_stem.lower() == stem_lower:
+            # rank: known media ext first (in list order), then everything else
+            rank = MEDIA_EXTENSIONS.index(e_ext.lower()) if e_ext.lower() in MEDIA_EXTENSIONS else len(MEDIA_EXTENSIONS)
+            candidates.append((rank, entry))
+
+    if not candidates:
+        return None
+    candidates.sort(key=lambda c: c[0])
+    return os.path.join(directory, candidates[0][1])
+
 def get_original_image_path(image_path: str) -> str:
     """
     If the image is in a control folder, return the path to the original image.
+    Matches by filename stem so a png/jpg cross-format pair still resolves.
+    Falls back to the naive path mapping if no matching original exists.
     Otherwise, return the path as-is.
     """
     if "/control/" in image_path:
-        # Extract the original path from control image path
+        # Preferred: find an existing original with the same stem (any format)
+        control_dir = os.path.dirname(image_path)
+        original_dir = os.path.abspath(os.path.join(control_dir, ".."))
+        stem = os.path.splitext(os.path.basename(image_path))[0]
+        match = _find_sibling_by_stem(original_dir, stem, exclude_path=image_path)
+        if match:
+            return match
+        # Fallback: naive mapping (same extension assumed)
         return image_path.replace("/control/", "/").replace("//", "/")
     return image_path
 
 def get_control_image_path(image_path: str) -> Optional[str]:
     """
     Get the path to the control image for a given original image.
+    Prefers a control file with the exact same filename, but falls back to
+    matching by filename stem so a png/jpg cross-format pair still works.
     Returns None if the image is already a control image or if no control exists.
     """
     if "/control/" in image_path:
@@ -31,7 +80,10 @@ def get_control_image_path(image_path: str) -> Optional[str]:
 
     if os.path.exists(control_image_path):
         return control_image_path
-    return None
+
+    # Same stem, different format (e.g. original.png -> control/foo.jpg)
+    stem = os.path.splitext(image_filename)[0]
+    return _find_sibling_by_stem(control_folder, stem)
 
 def images_have_same_dimensions(image_path1: str, image_path2: str) -> bool:
     """
@@ -339,10 +391,67 @@ def crop_image(
     except Exception as e:
         return False, f"Error cropping image: {e}" , None
 
+def match_ar_crop_image(image_path: str, reference_path: str) -> Tuple[bool, str, Optional[str]]:
+    """
+    Center-crop `image_path` in place (no scaling) so its aspect ratio
+    approximately matches `reference_path`'s aspect ratio. The longest side is
+    trimmed symmetrically around the center.
+    Returns (success, message, image_path_or_none).
+    """
+    try:
+        md_ref = get_image_metadata(reference_path)
+        md_img = get_image_metadata(image_path)
+        if not md_ref or not md_img:
+            return False, "Could not read image dimensions.", None
+
+        ow, oh = md_img['width'], md_img['height']
+        rw, rh = md_ref['width'], md_ref['height']
+        if ow <= 0 or oh <= 0 or rw <= 0 or rh <= 0:
+            return False, "Invalid image dimensions.", None
+
+        ref_ar = rw / rh
+        if ow / oh > ref_ar:
+            # Other image is wider: trim width to match the reference aspect ratio
+            new_w = max(1, int(round(oh * ref_ar)))
+            new_h = oh
+        else:
+            # Other image is taller (or equal): trim height
+            new_w = ow
+            new_h = max(1, int(round(ow / ref_ar)))
+        new_w = min(new_w, ow)
+        new_h = min(new_h, oh)
+
+        if new_w == ow and new_h == oh:
+            return True, "Aspect ratios already match.", image_path
+
+        result = load_image(image_path)
+        if result is None:
+            return False, f"Failed to load image {image_path}", None
+        img, _ = result
+
+        x = (ow - new_w) // 2
+        y = (oh - new_h) // 2
+        cropped = img[y:y + new_h, x:x + new_w]
+
+        if not save_image(cropped, image_path):
+            return False, f"Failed to save cropped image to {image_path}", None
+
+        # Refresh the sidecar metadata JSON if one already exists
+        try:
+            if os.path.exists(os.path.splitext(image_path)[0] + ".json"):
+                update_image_info_json(image_path)
+        except Exception:
+            pass
+
+        return True, f"Cropped {os.path.basename(image_path)} to {new_w}x{new_h} to match aspect ratio.", image_path
+    except Exception as e:
+        return False, f"Error matching aspect ratio: {e}", None
+
+
 def calculate_adjusted_size(
-    current_w_str: str, 
-    current_h_str: str, 
-    image_path: Optional[str], 
+    current_w_str: str,
+    current_h_str: str,
+    image_path: Optional[str],
     adjustment_type: str, # 'add' or 'sub'
     step: int = 32
 ) -> Tuple[str, str]:

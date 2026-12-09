@@ -564,6 +564,79 @@ MODEL_CONFIG = {
         },
         "timestep_sm": "logit_normal",
     },
+    # Flux3 (klein). Same ComfyUI-format file layout as Flux2 (diffusion_model /
+    # vae / text_encoders), but the text encoder is Qwen3-VL-4B loaded with
+    # type = 'flux3'. The trainer type written to the TOML is 'flux3'
+    # (last_config.toml converts flux3_klein -> flux3).
+    "flux3_klein": {
+        "aliases": ["flux3_klein", "flux3"],
+        "show_fields": {
+            "checkpoint_path": False,
+            "diffusers_path": False,
+            "transformer_path": False,
+            "transformer_path_full": False,
+            "text_encoder_path": False,
+            "vae_path": False,
+            "llm_path": False,
+            "ckpt_path": False,
+            "clip_path": False,
+            "llama3_path": False,
+            "byt5_path": False,
+            "t5_path": False,
+            "single_file_path": False,
+            "diffusion_model": True,
+            "vae": True,
+            "text_encoders": True,
+            "shift": True,
+            "control_noise": True,
+            "paired_shift": True,
+        },
+        "defaults": {
+            "diffusion_model": "models/comfy/flux3_image_klein_bf16.safetensors",
+            "vae": "models/vae/flux2-vae.safetensors",
+            "text_encoders": "models/text_encoders/qwen3vl_4b_bf16.safetensors",
+            "shift": "6.93",
+            "control_noise": "0.05",
+            "paired_shift": "",
+        },
+        "timestep_sm": "logit_normal",
+    },
+    # Fibo 2.0 (Bria). Same ComfyUI-format file layout as Flux2/Flux3
+    # (diffusion_model / vae / text_encoders), but the text encoder is
+    # Qwen3-VL-4B loaded with type = 'fibo2'. The trainer type is 'fibo2'
+    # directly. shift defaults to the official sampling setting's effective
+    # value exp(1.15) ~= 3.158 (ComfyUI stores mu = 1.15).
+    "fibo2": {
+        "aliases": ["fibo2"],
+        "show_fields": {
+            "checkpoint_path": False,
+            "diffusers_path": False,
+            "transformer_path": False,
+            "transformer_path_full": False,
+            "text_encoder_path": False,
+            "vae_path": False,
+            "llm_path": False,
+            "ckpt_path": False,
+            "clip_path": False,
+            "llama3_path": False,
+            "byt5_path": False,
+            "t5_path": False,
+            "single_file_path": False,
+            "diffusion_model": True,
+            "vae": True,
+            "text_encoders": True,
+            "shift": True,
+            "text_length": True,
+        },
+        "defaults": {
+            "diffusion_model": "models/comfy/fibo2_dev_bf16.safetensors",
+            "vae": "models/vae/flux2-vae.safetensors",
+            "text_encoders": "models/text_encoders/qwen3vl_4b_bf16.safetensors",
+            "shift": "3.158",
+            "text_length": "",
+        },
+        "timestep_sm": "logit_normal",
+    },
     "sd3": {
         "aliases": ["sd3"],
         "show_fields": {
@@ -680,6 +753,75 @@ MODEL_CONFIG = {
             "diffusers_path": "models/Qwen-Image-Edit-2509",
         },
         "timestep_sm": "logit_normal",
+    },
+    "qwen_image_2_1": {
+        "aliases": ["qwen_image_2_1", "qwen_image_2.1", "qwen-image-2.1", "qwen_image_21"],
+        "show_fields": {
+            "checkpoint_path": False,
+            "diffusers_path": False,
+            "transformer_path": False,
+            "transformer_path_full": False,
+            "text_encoder_path": False,
+            "vae_path": False,
+            "llm_path": False,
+            "ckpt_path": False,
+            "clip_path": False,
+            "llama3_path": False,
+            "byt5_path": False,
+            "t5_path": False,
+            "single_file_path": False,
+            "diffusion_model": True,
+            "vae": True,
+            "text_encoders": True,
+            # Optional training adapter (Comfy-format LoRA) merged into the
+            # base weights before training. When in use, the trainer defaults
+            # cfg/guidance to 1.0 (the adapter already embeds guidance).
+            "adapter_path": True,
+        },
+        "defaults": {
+            "diffusion_model": "models/comfy/qwen_image_2.1_bf16.safetensors",
+            "vae": "models/vae/qwen_image_2.1_vae_bf16.safetensors",
+            "text_encoders": "models/text_encoders/qwen3vl_8b_bf16.safetensors",
+        },
+        "timestep_sm": "logit_normal",
+        "transformer_dtype": "float8",
+    },
+    # MOSS-Image (diffusion-pipe): ComfyUI-format files like qwen_image_2_1.
+    # The text encoder is Qwen3.5-9B loaded with type = 'moss_image'.
+    "moss_image": {
+        "aliases": ["moss_image", "moss-image"],
+        "show_fields": {
+            "checkpoint_path": False,
+            "diffusers_path": False,
+            "transformer_path": False,
+            "transformer_path_full": False,
+            "text_encoder_path": False,
+            "vae_path": False,
+            "llm_path": False,
+            "ckpt_path": False,
+            "clip_path": False,
+            "llama3_path": False,
+            "byt5_path": False,
+            "t5_path": False,
+            "single_file_path": False,
+            "diffusion_model": True,
+            "vae": True,
+            "text_encoders": True,
+            "shift": True,
+            # LoRA block selection (adapter.exclude_modules). MOSS-Image uses
+            # layers.0..41, so the friendly block spec maps to layers.N.*
+            "exclude_modules": True,
+        },
+        "defaults": {
+            "diffusion_model": "models/comfy/moss_image_base_bf16.safetensors",
+            "vae": "models/vae/flux2-vae.safetensors",
+            "text_encoders": "models/text_encoders/qwen3.5_9b_bf16.safetensors",
+            "shift": "3",
+        },
+        "timestep_sm": "logit_normal",
+        # The author recommends full bf16 for LoRA training; float8 is an
+        # untested VRAM-saving option, so default to no diffusion dtype.
+        "transformer_dtype": "None",
     },
     "cosmos": {
         "aliases": ["cosmos"],
@@ -878,7 +1020,9 @@ MODEL_CONFIG = {
     },
     # MiniMax H3 for the diffusion-pipe trainer (musubi variant is "minimaxH3").
     # Uses ComfyUI-format files; audio VAE reuses the vae_audio_path UI field
-    # (written as `audio_vae` in the TOML).
+    # (written as `audio_vae` in the TOML). Like minimax_h3_image it offers an
+    # optional Comfy-format training adapter (adapter_path UI field, written
+    # as the `merge_adapters` TOML key).
     "minimax_h3": {
         "aliases": ["minimax_h3"],
         "show_fields": {
@@ -899,6 +1043,10 @@ MODEL_CONFIG = {
             "vae": True,
             "vae_audio_path": True,
             "text_encoders": True,
+            # Optional training adapter (Comfy-format LoRA) merged into the
+            # base weights before training.
+            "adapter_path": True,
+            "train_audio": True,
             "shift": True,
             "image_shift": True,
             "cfg": True,
@@ -911,8 +1059,44 @@ MODEL_CONFIG = {
             "shift": "8",
             "image_shift": "1",
             "cfg": "4",
+            "train_audio": True,
         },
         "timestep_sm": "uniform",
+        "transformer_dtype": "None",
+    },
+    # MiniMax H3 Image (diffusion-pipe): stills-only sibling of minimax_h3.
+    # No audio VAE, no shift/image_shift/cfg (timesteps come from the
+    # checkpoint's 6-sigma PDD grid, no CFG). Like qwen_image_2_1 it offers an
+    # optional Comfy-format training adapter (adapter_path UI field, written
+    # as the 'adapter' TOML key) merged into the base weights before training.
+    "minimax_h3_image": {
+        "aliases": ["minimax_h3_image"],
+        "show_fields": {
+            "checkpoint_path": False,
+            "diffusers_path": False,
+            "transformer_path": False,
+            "transformer_path_full": False,
+            "text_encoder_path": False,
+            "vae_path": False,
+            "llm_path": False,
+            "ckpt_path": False,
+            "clip_path": False,
+            "llama3_path": False,
+            "byt5_path": False,
+            "t5_path": False,
+            "single_file_path": False,
+            "diffusion_model": True,
+            "vae": True,
+            "text_encoders": True,
+            "shift": False,
+            "adapter_path": True,
+        },
+        "defaults": {
+            "diffusion_model": "models/MiniMax-H3/minimax_h3_image_pruned_int8_convrot.safetensors",
+            "vae": "models/vae/minimax_h3_image_vae_fp16.safetensors",
+            "text_encoders": "models/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        },
+        "timestep_sm": "logit_normal",
         "transformer_dtype": "None",
     },
 }
@@ -968,6 +1152,7 @@ DEFAULT_FIELD_VISIBILITY = {
     # Path fields
     "model_path": False,
     "adapter_path": False,
+    "train_audio": False,
     "diffusers_path": False,
     "transformer_path": False,
     "transformer_path_full": False,
@@ -1047,9 +1232,14 @@ DEFAULT_FIELD_VISIBILITY = {
     "vae": False,
     "text_encoders": False,
     "shift": False,
+    "text_length": False,
+    "control_noise": False,
+    "paired_shift": False,
     "image_shift": False,
     "cfg": False,
     "z_image_diffusion_model": False,
+    # LoRA block selection (adapter.exclude_modules), currently MOSS-Image only
+    "exclude_modules": False,
 }
 
 def get_complete_field_visibility(model_name, trainer=None):
@@ -1104,6 +1294,9 @@ RESETTABLE_FIELDS = [
     "vae",
     "text_encoders",
     "shift",
+    "text_length",
+    "control_noise",
+    "paired_shift",
     "image_shift",
     "cfg",
     # Z_image-specific fields

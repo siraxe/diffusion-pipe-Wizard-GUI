@@ -1,6 +1,22 @@
 """
-Rerank a training format LTX-2 LoRA/LoKR checkpoint to a different rank using SVD.
-This script works on files already in training format (keys start with lora_unet_model_).
+Rerank a training-format LoRA/LoKR checkpoint to a different rank using SVD.
+
+Works on files saved by this project's trainers: keys shaped
+``lora_unet_<module path>.lora_down.weight`` / ``.lora_up.weight`` / ``.alpha``,
+regardless of what the module path is (blocks_N, model__N, token_refiner, ...).
+Module names are parsed from the key itself, never from an assumed prefix --
+an earlier version hardcoded the LTX-2 ``lora_unet_model_`` prefix and, on
+other key layouts, wrote alpha updates to mangled keys that match no module.
+
+Upranking zero-pads the matrices; downranking truncates the SVD of the
+effective weight. ``alpha`` is rescaled to ``alpha * target/original`` so the
+adapter's effective strength (scale = alpha/rank) survives the rank change --
+for the common alpha == rank case that simply means alpha := target_rank.
+
+Alpha tensors whose module has no down/up pair are stale leftovers from those
+older buggy reranks; they are dropped with a warning so junk does not
+propagate into the next generation.
+
 Supports both standard LoRA (.lora_down/.lora_up) and LoKR (.lokr_w1/.lokr_w2) formats.
 """
 
@@ -9,6 +25,11 @@ import torch
 import argparse
 import os
 from pathlib import Path
+
+
+def _module_name(key: str) -> str:
+    """The tensor key without its tensor-type suffix: the full module path."""
+    return key.removesuffix(".lora_down.weight").removesuffix(".lora_up.weight").removesuffix(".alpha")
 
 
 def rerank_lora_weights(lora_down: torch.Tensor, lora_up: torch.Tensor, target_rank: int, device: str = 'cuda') -> tuple:
@@ -172,10 +193,9 @@ def rerank_checkpoint(input_path: str, output_path: str, target_rank: int, devic
         for key, tensor in state_dict.items():
             # Group all LoKR weights by module
             for weight_type in ['lokr_w1_a', 'lokr_w1_b', 'lokr_w2_a', 'lokr_w2_b', 'lokr_w1']:
-                if weight_type in key:
-                    # Extract module name: lora_unet_model_<module>.<weight_type>
-                    remaining = key.replace('lora_unet_model_', '')
-                    module_name = remaining.replace('.' + weight_type, '')
+                if '.' + weight_type in key:
+                    # Extract module name from the key itself, no prefix assumed
+                    module_name = _module_name(key)
 
                     if module_name not in lokr_groups:
                         lokr_groups[module_name] = {}
@@ -327,19 +347,16 @@ def rerank_checkpoint(input_path: str, output_path: str, target_rank: int, devic
                 print(f"  Processed {i + 1}/{len(lokr_groups)} modules...")
 
     elif checkpoint_format == 'lora':
-        # Handle standard LoRA format
+        # Handle standard LoRA format. Module names come from the keys
+        # themselves -- never from an assumed key prefix.
         lora_groups = {}
         for key, tensor in state_dict.items():
             if key.endswith('.lora_down.weight'):
-                module_name = key[len('lora_unet_model_'):key.rfind('.lora_down.weight')]
-                if module_name not in lora_groups:
-                    lora_groups[module_name] = {}
-                lora_groups[module_name]['lora_down'] = (key, tensor)
+                lora_groups.setdefault(_module_name(key), {})['lora_down'] = (key, tensor)
             elif key.endswith('.lora_up.weight'):
-                module_name = key[len('lora_unet_model_'):key.rfind('.lora_up.weight')]
-                if module_name not in lora_groups:
-                    lora_groups[module_name] = {}
-                lora_groups[module_name]['lora_up'] = (key, tensor)
+                lora_groups.setdefault(_module_name(key), {})['lora_up'] = (key, tensor)
+            elif key.endswith('.alpha'):
+                lora_groups.setdefault(_module_name(key), {})['alpha'] = (key, tensor)
 
         print(f"Reranking {len(lora_groups)} LoRA modules...")
 
@@ -347,6 +364,9 @@ def rerank_checkpoint(input_path: str, output_path: str, target_rank: int, devic
             if 'lora_down' in weights and 'lora_up' in weights:
                 down_key, down_tensor = weights['lora_down']
                 up_key, up_tensor = weights['lora_up']
+                module_rank = down_tensor.shape[0]
+                if module_rank != up_tensor.shape[1]:
+                    raise ValueError(f"Module {module_name}: down rank {module_rank} != up rank {up_tensor.shape[1]}")
 
                 # Apply reranking
                 new_down, new_up = rerank_lora_weights(down_tensor, up_tensor, target_rank, device)
@@ -355,12 +375,29 @@ def rerank_checkpoint(input_path: str, output_path: str, target_rank: int, devic
                 state_dict[down_key] = new_down
                 state_dict[up_key] = new_up
 
-                # Update alpha key
-                alpha_key = f"lora_unet_model_{module_name}.alpha"
-                state_dict[alpha_key] = torch.tensor(target_rank, dtype=torch.float32)
+                # Rescale alpha so the effective scale alpha/rank is preserved.
+                # With alpha == rank this is simply alpha := target_rank.
+                if 'alpha' in weights:
+                    alpha_key, alpha_tensor = weights['alpha']
+                    old_alpha = float(alpha_tensor.item())
+                    new_alpha = old_alpha * target_rank / module_rank
+                    if abs(new_alpha - old_alpha) > 1e-4:
+                        print(f"  {module_name}: alpha {old_alpha:g} -> {new_alpha:g} (rank {module_rank} -> {target_rank})")
+                    state_dict[alpha_key] = torch.tensor(new_alpha, dtype=torch.float32)
+                else:
+                    print(f"  Warning: module {module_name} has no alpha tensor; the trainer default will apply")
+            elif set(weights) == {'alpha'}:
+                # An alpha with no down/up pair is a stale leftover from an
+                # earlier rerank that wrote mangled keys; drop it so the junk
+                # cannot propagate into the reranked generation.
+                alpha_key, _ = weights['alpha']
+                print(f"  Dropping orphan alpha with no down/up tensors (stale key): {alpha_key}")
+                del state_dict[alpha_key]
+            else:
+                print(f"  Warning: module {module_name} is missing down/up tensors, leaving it untouched")
 
-                if verbose and (i + 1) % 100 == 0:
-                    print(f"  Processed {i + 1}/{len(lora_groups)} modules...")
+            if verbose and (i + 1) % 100 == 0:
+                print(f"  Processed {i + 1}/{len(lora_groups)} modules...")
     else:
         raise ValueError(f"Unknown checkpoint format: {checkpoint_format}")
 

@@ -644,6 +644,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
     selected_dataset = {"value": initial_dataset}
     frame_extraction_value = {"value": "head"}  # Default frame_extraction value
     frame_stride_value = {"value": 39}  # Default frame_stride value
+    chunk_target_frames_value = {"value": 39}  # Default target_frames value for chunk extraction
     is_ltx2_model = {"value": False}  # Track if model type is ltx-video-2
     num_repeats_value = {"value": 1}  # Default num_repeats value
     content_column_ref = ft.Ref[ft.Column]()
@@ -653,6 +654,8 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
     frame_extraction_row_ref = ft.Ref[ft.Row]()
     frame_stride_field_ref = ft.Ref[ft.TextField]()
     frame_stride_row_ref = ft.Ref[ft.Row]()
+    chunk_target_frames_field_ref = ft.Ref[ft.TextField]()
+    chunk_target_frames_row_ref = ft.Ref[ft.Row]()
     num_repeats_field_ref = ft.Ref[ft.TextField]()
     num_repeats_column_ref = ft.Ref[ft.Column]()
 
@@ -670,7 +673,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
         prev_selected = selected_dataset["value"]
         if dataset_dropdown:
             dropdown_options_map = {name: display_name for name, display_name in folders.items()}
-            dataset_dropdown.options = [ft.dropdown.Option(key=name, text=display_name) for name, display_name in dropdown_options_map.items()]
+            dataset_dropdown.options = [ft.dropdown.Option(key="None", text="None")] + [ft.dropdown.Option(key=name, text=display_name) for name, display_name in dropdown_options_map.items()]
             dataset_dropdown.disabled = len(folders) == 0
 
             if prev_selected and prev_selected in folders.keys():
@@ -684,11 +687,11 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                     dataset_dropdown.value = first_dataset_key
                     selected_dataset["value"] = first_dataset_key
                 else:
-                    dataset_dropdown.value = None
+                    dataset_dropdown.value = "None"
                     selected_dataset["value"] = None
             else:
-                # Was empty before, keep it empty
-                dataset_dropdown.value = None
+                # Was empty before, keep it on "None"
+                dataset_dropdown.value = "None"
                 selected_dataset["value"] = None
             dataset_dropdown.update()
         update_summary_display()
@@ -890,10 +893,8 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                 pass
 
         if not current_selected or str(current_selected).lower() == "none":
-            if summary_text_column:
-                summary_text_column.controls.append(
-                    ft.Text("No dataset selected", size=11, italic=True)
-                )
+            # Nothing selected: leave the summary empty (no placeholder text)
+            pass
         else:
             base_dir, dataset_type = _get_dataset_base_dir(current_selected)
             clean_dataset_name = current_selected
@@ -991,8 +992,10 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
         dataset_dropdown = ft.Dropdown(
             label=label,
             hint_text="Select dataset",
-            options=[ft.dropdown.Option(key=name, text=display_name) for name, display_name in dropdown_options_map.items()],
-            value=selected_dataset["value"],
+            # "None" is always the first option and acts as the default (no selection)
+            options=[ft.dropdown.Option(key="None", text="None")]
+                    + [ft.dropdown.Option(key=name, text=display_name) for name, display_name in dropdown_options_map.items()],
+            value=selected_dataset["value"] or "None",
             fill_color=ft.Colors.GREY_900,
             filled=True,
             expand=True,  # Expand to fill available space (button will be fixed width)
@@ -1004,7 +1007,9 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
         dataset_dropdown.disabled = len(folders) == 0
 
         def on_dataset_change(e):
-            selected_dataset["value"] = e.control.value if e.control.value else None
+            # "None" option means no selection
+            raw_value = e.control.value
+            selected_dataset["value"] = raw_value if raw_value and raw_value != "None" else None
             update_summary_display()
             update_clear_button_visibility()
             # Update num_repeats visibility
@@ -1017,6 +1022,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                 read_frame_extraction_from_dataset_toml(selected_dataset["value"])
             # Read frame_stride and num_repeats from dataset TOML and update UI
             read_frame_stride_from_dataset_toml(selected_dataset["value"])
+            read_chunk_target_frames_from_dataset_toml(selected_dataset["value"])
             update_frame_stride_visibility()
             read_num_repeats_from_dataset_toml(selected_dataset["value"])
 
@@ -1024,10 +1030,18 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
 
         def on_clear_click(e):
             selected_dataset["value"] = None
-            if dataset_dropdown:
-                dataset_dropdown.value = None
+            dropdown = dataset_dropdown_ref.current or dataset_dropdown
+            if dropdown:
+                dropdown.value = "None"
                 try:
-                    dataset_dropdown.update()
+                    dropdown.update()
+                except Exception:
+                    pass
+            # Make sure the whole page repaints (dropdown label falls back to
+            # "Dataset 1/2/3" and the stale value text is removed)
+            if getattr(e, 'page', None):
+                try:
+                    e.page.update()
                 except Exception:
                     pass
             update_summary_display()
@@ -1200,8 +1214,11 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
             update_frame_stride_visibility()
 
     def update_frame_stride_visibility():
-        """Show frame_stride field only when frame_extraction is 'slide'."""
+        """Show frame_stride field only when frame_extraction is 'slide'.
+
+        Also shows the target_frames field when frame_extraction is 'chunk'."""
         is_slide = frame_extraction_value["value"] == "slide"
+        is_chunk = frame_extraction_value["value"] == "chunk"
         row = frame_stride_row_ref.current
         field = frame_stride_field_ref.current
         if row:
@@ -1216,6 +1233,22 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
             try:
                 if field.page:
                     field.update()
+            except Exception:
+                pass
+        chunk_row = chunk_target_frames_row_ref.current
+        chunk_field = chunk_target_frames_field_ref.current
+        if chunk_row:
+            chunk_row.visible = is_chunk
+            try:
+                if chunk_row.page:
+                    chunk_row.update()
+            except Exception:
+                pass
+        if chunk_field:
+            chunk_field.visible = is_chunk
+            try:
+                if chunk_field.page:
+                    chunk_field.update()
             except Exception:
                 pass
 
@@ -1329,6 +1362,126 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
         except Exception as ex:
             pass
 
+    def on_chunk_target_frames_change(e):
+        """Handle target_frames field change (chunk extraction) - update dataset config file."""
+        new_value = e.control.value if e.control.value else None
+        if new_value:
+            try:
+                chunk_target_frames_value["value"] = int(new_value)
+            except ValueError:
+                field = chunk_target_frames_field_ref.current
+                if field:
+                    field.value = str(chunk_target_frames_value["value"])
+                    try:
+                        field.update()
+                    except Exception:
+                        pass
+                return
+
+            # Update the dataset's TOML config file
+            current_dataset = selected_dataset.get("value")
+            if current_dataset:
+                try:
+                    import toml
+                    from flet_app.ui.dataset_manager.dataset_utils import _get_dataset_base_dir
+
+                    base_dir, _dtype = _get_dataset_base_dir(current_dataset)
+                    config_file = os.path.join(base_dir, f"{current_dataset}.toml")
+
+                    content = ""
+                    if os.path.exists(config_file):
+                        with open(config_file, 'r') as f:
+                            content = f.read()
+
+                    if 'target_frames' in content:
+                        lines = content.split('\n')
+                        new_lines = []
+                        for line in lines:
+                            if line.strip().startswith('target_frames'):
+                                new_lines.append(f'target_frames = {chunk_target_frames_value["value"]}')
+                            else:
+                                new_lines.append(line)
+                        content = '\n'.join(new_lines)
+                    else:
+                        # Add target_frames after frame_stride/frame_extraction line or before [[directory]]
+                        lines = content.split('\n')
+                        new_lines = []
+                        inserted = False
+
+                        for line in lines:
+                            if not inserted and (line.strip().startswith('frame_stride') or line.strip().startswith('frame_extraction')):
+                                new_lines.append(line)
+                                new_lines.append(f'target_frames = {chunk_target_frames_value["value"]}')
+                                inserted = True
+                            else:
+                                new_lines.append(line)
+
+                        if not inserted:
+                            final_lines = []
+                            for line in new_lines:
+                                if not inserted and line.strip().startswith('[[directory]]'):
+                                    final_lines.append(f'target_frames = {chunk_target_frames_value["value"]}')
+                                    inserted = True
+                                final_lines.append(line)
+                            new_lines = final_lines
+
+                        content = '\n'.join(new_lines)
+
+                    with open(config_file, 'w') as f:
+                        f.write(content)
+
+                except Exception as ex:
+                    pass
+
+    def read_chunk_target_frames_from_dataset_toml(dataset_name):
+        """Read target_frames value from dataset's TOML file and update UI."""
+        if not dataset_name:
+            return
+        try:
+            import toml
+            from flet_app.ui.dataset_manager.dataset_utils import _get_dataset_base_dir
+
+            base_dir, _dtype = _get_dataset_base_dir(dataset_name)
+            config_file = os.path.join(base_dir, f"{dataset_name}.toml")
+
+            if not os.path.exists(config_file):
+                return
+
+            with open(config_file, 'r') as f:
+                content = f.read()
+
+            for line in content.split('\n'):
+                line = line.strip()
+                if line.startswith('target_frames'):
+                    if '=' in line:
+                        key, value = line.split('=', 1)
+                        value = value.strip()
+                        try:
+                            target_frames_int = int(value)
+                            chunk_target_frames_value["value"] = target_frames_int
+                            field = chunk_target_frames_field_ref.current
+                            if field and field.value != str(target_frames_int):
+                                field.value = str(target_frames_int)
+                                try:
+                                    field.update()
+                                except Exception:
+                                    pass
+                            return
+                        except ValueError:
+                            pass
+        except Exception as ex:
+            pass
+
+    def get_chunk_target_frames():
+        """Get the current target_frames value for chunk extraction."""
+        field = chunk_target_frames_field_ref.current
+        if field and field.value:
+            try:
+                return int(field.value)
+            except ValueError:
+                pass
+        return chunk_target_frames_value["value"]
+
     content_column = ft.Column(
         ref=content_column_ref,
         controls=[
@@ -1428,6 +1581,28 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                 ],
                 visible=False,  # Row is hidden by default
             ),
+            # Target frames field (hidden by default, shown only when frame_extraction is "chunk")
+            ft.Row(
+                ref=chunk_target_frames_row_ref,
+                controls=[
+                    ft.TextField(
+                        ref=chunk_target_frames_field_ref,
+                        label="Target frames",
+                        hint_text="Clip length in frames for chunk extraction",
+                        value="39",
+                        keyboard_type=ft.KeyboardType.NUMBER,
+                        fill_color=ft.Colors.GREY_900,
+                        filled=True,
+                        expand=True,
+                        text_size=11,
+                        label_style=ft.TextStyle(size=10),
+                        scale=0.75,
+                        visible=False,  # Hidden by default
+                        on_change=lambda e: on_chunk_target_frames_change(e),
+                    ),
+                ],
+                visible=False,  # Row is hidden by default
+            ),
         ],
         spacing=8,
         horizontal_alignment=ft.CrossAxisAlignment.START,
@@ -1476,7 +1651,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
         if dataset_name is None or (dataset_name not in folders.keys()):
             selected_dataset["value"] = None
             if dropdown:
-                dropdown.value = None
+                dropdown.value = "None"
                 if dropdown.page:
                     dropdown.update()
                 if page_ctx:
@@ -1500,6 +1675,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
             read_frame_extraction_from_dataset_toml(selected_dataset["value"])
         # Read frame_stride and num_repeats from dataset TOML and update UI
         read_frame_stride_from_dataset_toml(selected_dataset["value"])
+        read_chunk_target_frames_from_dataset_toml(selected_dataset["value"])
         update_frame_stride_visibility()
         read_num_repeats_from_dataset_toml(selected_dataset["value"])
 
@@ -1543,7 +1719,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
         except Exception:
             pass
 
-        # Also hide frame_stride when frame_extraction is hidden
+        # Also hide frame_stride / chunk target_frames when frame_extraction is hidden
         if not visible:
             stride_row = frame_stride_row_ref.current
             stride_field = frame_stride_field_ref.current
@@ -1558,6 +1734,19 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
                         stride_field.update()
             except Exception:
                 pass
+            chunk_row = chunk_target_frames_row_ref.current
+            chunk_field = chunk_target_frames_field_ref.current
+            try:
+                if chunk_row:
+                    chunk_row.visible = False
+                    if chunk_row.page:
+                        chunk_row.update()
+                if chunk_field:
+                    chunk_field.visible = False
+                    if chunk_field.page:
+                        chunk_field.update()
+            except Exception:
+                pass
 
     container.get_selected_dataset = get_selected_dataset
     container.set_selected_dataset = set_selected_dataset
@@ -1565,6 +1754,7 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
     container.get_frame_extraction = get_frame_extraction
     container.set_frame_extraction = set_frame_extraction
     container.set_frame_extraction_visible = set_frame_extraction_visible
+    container.get_chunk_target_frames = get_chunk_target_frames
     container.get_num_repeats = lambda: num_repeats_value["value"]
     container.set_num_repeats = lambda val: _set_num_repeats(val)
 

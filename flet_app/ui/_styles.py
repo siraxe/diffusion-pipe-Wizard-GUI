@@ -134,8 +134,9 @@ def create_styled_button(text, on_click=None, col=None, width=BUTTON_WIDTH, heig
         **kwargs
     )
 
-def create_checkbox(label, value, data, col=None, expand=None, scale=None):
+def create_checkbox(label, value, data, col=None, expand=None, scale=None, align="center", margin=None):
     """Helper function to create a Checkbox with common styling."""
+    alignment = ft.alignment.center_left if align == "left" else ft.alignment.center
     return ft.Container(
         content=ft.Checkbox(
             label=label,
@@ -145,6 +146,7 @@ def create_checkbox(label, value, data, col=None, expand=None, scale=None):
         ),
         col=col,
         expand=expand,
-        alignment=ft.alignment.center
+        alignment=alignment,
+        margin=margin,
     )
 

@@ -1,8 +1,10 @@
 import flet as ft
+import os
 from contextlib import contextmanager
 # import yaml # Removed as hardcoded config data is reduced
-from .._styles import create_textfield, create_dropdown, add_section_title # Import helper functions
+from .._styles import create_textfield, create_dropdown, create_checkbox, add_section_title # Import helper functions
 from .training_dataset_block import get_compact_dataset_block
+from ..dataset_manager.dataset_utils import get_dataset_folders
 from flet_app.ui.utils.utils_top_menu import TopBarUtils
 from flet_app.settings import settings
 from . import model_field_config as mfc
@@ -27,6 +29,7 @@ te2_lr_field_ref = ft.Ref[ft.TextField]()
 llm_adapter_lr_field_ref = ft.Ref[ft.TextField]()
 model_path_field_ref = ft.Ref[ft.TextField]()
 adapter_path_field_ref = ft.Ref[ft.TextField]()
+train_audio_checkbox_ref = ft.Ref[ft.Checkbox]()
 rank_field_ref = ft.Ref[ft.TextField]()
 alpha_field_ref = ft.Ref[ft.TextField]()
 factor_field_ref = ft.Ref[ft.TextField]()
@@ -135,11 +138,25 @@ flux2_diffusion_model_field_ref = ft.Ref[ft.TextField]()
 flux2_vae_field_ref = ft.Ref[ft.TextField]()
 flux2_text_encoders_field_ref = ft.Ref[ft.TextField]()
 flux2_shift_field_ref = ft.Ref[ft.TextField]()
+# text_length field (fibo2: optional cap on the cached text length)
+text_length_field_ref = ft.Ref[ft.TextField]()
 # image_shift field (MiniMax H3 diffusion-pipe: timestep shift for single-frame/image samples)
 image_shift_field_ref = ft.Ref[ft.TextField]()
+# control_noise field (flux3: training-only jitter on reference/control latents)
+control_noise_field_ref = ft.Ref[ft.TextField]()
+# paired_shift field (flux3: training-only paired cyclic shift of target/control latents)
+paired_shift_field_ref = ft.Ref[ft.TextField]()
 # cfg field (MiniMax H3 diffusion-pipe: CFG-augmented training)
 cfg_field_ref = ft.Ref[ft.TextField]()
 flux2_row_ref = ft.Ref[ft.ResponsiveRow]()
+# MOSS-Image: LoRA target-block selection (saved as [adapter] exclude_modules).
+# Friendly display label; `data` maps it to the TOML key.
+exclude_modules_field_ref = ft.Ref[ft.TextField]()
+moss_blocks_row_ref = ft.Ref[ft.ResponsiveRow]()
+# Generic "Exclude blocks" field (all diffusion-pipe models): manual block
+# spec ('4-10, 7-14') converted to [adapter] exclude_modules on save.
+exclude_blocks_field_ref = ft.Ref[ft.TextField]()
+exclude_blocks_row_ref = ft.Ref[ft.ResponsiveRow]()
 
 # Optimizer fields
 optimizer_type_dropdown_ref = ft.Ref[ft.Dropdown]()
@@ -469,11 +486,16 @@ def get_training_config_page_content():
         # Get complete field visibility for this model (includes defaults for missing fields)
         show_fields = mfc.get_complete_field_visibility(sel_norm, trainer)
 
+        # Generic "Exclude blocks" field is available for every diffusion-pipe
+        # model; MOSS-Image has its own dedicated exclude_modules field instead.
+        show_fields["exclude_blocks"] = not bool(show_fields.get("exclude_modules", False))
+
         # Map all field names to their field refs
         field_mapping = {
             # Path fields
             "model_path": model_path_field_ref,
             "adapter_path": adapter_path_field_ref,
+            "train_audio": train_audio_checkbox_ref,
             "diffusers_path": diffusers_path_field_ref,
             "transformer_path": transformer_path_field_ref,
             "transformer_path_full": transformer_path_full_ref,
@@ -553,6 +575,8 @@ def get_training_config_page_content():
             "blank_preservation": blank_preservation_checkbox_ref,
             "dop": dop_checkbox_ref,
             "prior_divergence": prior_divergence_checkbox_ref,
+            # Generic manual block exclusion (every model; MOSS has its own)
+            "exclude_blocks": exclude_blocks_field_ref,
             # CREPA
             "crepa": crepa_checkbox_ref,
             "crepa_mode": crepa_mode_dropdown_ref,
@@ -565,8 +589,13 @@ def get_training_config_page_content():
             "vae": flux2_vae_field_ref,
             "text_encoders": flux2_text_encoders_field_ref,
             "shift": flux2_shift_field_ref,
+            "text_length": text_length_field_ref,
+            "control_noise": control_noise_field_ref,
+            "paired_shift": paired_shift_field_ref,
             "image_shift": image_shift_field_ref,
             "cfg": cfg_field_ref,
+            # MOSS-Image LoRA block selection
+            "exclude_modules": exclude_modules_field_ref,
         }
 
         try:
@@ -588,6 +617,7 @@ def get_training_config_page_content():
             # Path fields
             "model_path": model_path_field_ref,
             "adapter_path": adapter_path_field_ref,
+            "train_audio": train_audio_checkbox_ref,
             "diffusers_path": diffusers_path_field_ref,
             "transformer_path": transformer_path_field_ref,
             "transformer_path_full": transformer_path_full_ref,
@@ -641,6 +671,9 @@ def get_training_config_page_content():
             "vae": flux2_vae_field_ref,
             "text_encoders": flux2_text_encoders_field_ref,
             "shift": flux2_shift_field_ref,
+            "text_length": text_length_field_ref,
+            "control_noise": control_noise_field_ref,
+            "paired_shift": paired_shift_field_ref,
             "image_shift": image_shift_field_ref,
             "cfg": cfg_field_ref,
         }
@@ -662,6 +695,8 @@ def get_training_config_page_content():
             # LTX2 specific - t_type dropdown handles slider/ic_lora/vace_lora selection
             "flash_attn": flash_attn_checkbox_ref,
             "use_mask": use_mask_checkbox_ref,
+            # MiniMax H3 (diffusion-pipe) audio training toggle
+            "train_audio": train_audio_checkbox_ref,
             # Preservation & regularization args
             "blank_preservation_args": blank_preservation_args_field_ref,
             "dop_args": dop_args_field_ref,
@@ -779,15 +814,26 @@ def get_training_config_page_content():
             if model_path_field_ref and model_path_field_ref.current:
                 model_path_field_ref.current.visible = True
 
-        # adapter_path (MiniMax H3 only) shares the model_path row: widen
-        # model_path back to full width when the adapter field is hidden.
+        # adapter_path (MiniMax H3, qwen_image_2_1) shares the model_path row:
+        # widen model_path back to full width when the adapter field is hidden.
+        # qwen_image_2_1 hides model_path entirely, so the adapter field takes
+        # the full row width.
         adapter_visible = bool(vis_config.get("adapter_path", False))
+        model_path_visible = bool(vis_config.get("model_path", False))
+        train_audio_visible = bool(vis_config.get("train_audio", False))
         if adapter_path_field_ref and adapter_path_field_ref.current:
             adapter_path_field_ref.current.visible = adapter_visible
+            # Share the row with the train_audio checkbox (diffusion-pipe
+            # minimax_h3) when model_path is hidden.
+            adapter_path_field_ref.current.col = 6 if (model_path_visible or train_audio_visible) else 12
             if model_path_field_ref and model_path_field_ref.current:
                 model_path_field_ref.current.col = 6 if adapter_visible else 12
             if adapter_path_field_ref.current.page:
                 adapter_path_field_ref.current.page.update()
+        if train_audio_checkbox_ref and train_audio_checkbox_ref.current:
+            train_audio_checkbox_ref.current.visible = train_audio_visible
+            if train_audio_checkbox_ref.current.page:
+                train_audio_checkbox_ref.current.page.update()
 
         # Force load_text_encoder_in_8bit visible for _wan22 + musubi
         if sel_norm == "_wan22" and uses_musubi_ui:
@@ -850,6 +896,8 @@ def get_training_config_page_content():
             text_encoder_row_ref: "text_encoder_path",
             flux2_row_ref: "diffusion_model",
             z_image_row_ref: "z_image_diffusion_model",
+            moss_blocks_row_ref: "exclude_modules",
+            exclude_blocks_row_ref: "exclude_blocks",
         }
 
         try:
@@ -857,6 +905,10 @@ def get_training_config_page_content():
                 if row_ref and row_ref.current:
                     # Default to False if the field isn't in config
                     should_show = vis_config.get(trigger_field, False)
+                    # The model_path row also shows when only adapter_path is
+                    # visible (qwen_image_2_1 has no model_path field).
+                    if row_ref is checkpoint_row_ref and not should_show:
+                        should_show = bool(vis_config.get("adapter_path", False))
                     row_ref.current.visible = should_show
                     if row_ref.current.page:
                         row_ref.current.update()
@@ -884,6 +936,7 @@ def get_training_config_page_content():
                 "t5_path": t5_path_field_ref,
                 "model_path": model_path_field_ref,
                 "adapter_path": adapter_path_field_ref,
+                "exclude_blocks": exclude_blocks_field_ref,
                 "llm_adapter_lr": llm_adapter_lr_field_ref,
                 "hidream_4bit": hidream_4bit_checkbox_ref,
                 "hidream_tdtype": hidream_tdtype_checkbox_ref,
@@ -897,6 +950,9 @@ def get_training_config_page_content():
                 "vae": flux2_vae_field_ref,
                 "text_encoders": flux2_text_encoders_field_ref,
                 "shift": flux2_shift_field_ref,
+                "text_length": text_length_field_ref,
+                "control_noise": control_noise_field_ref,
+                "paired_shift": paired_shift_field_ref,
                 "image_shift": image_shift_field_ref,
                 "cfg": cfg_field_ref,
                 # Z_image-specific fields
@@ -1000,11 +1056,12 @@ def get_training_config_page_content():
                         ft.dropdown_option("lokr"),
                     ]
                 else:
-                    # Other models only support lora
+                    # diffusion-pipe models support lora and full
                     adapter_dropdown_ref.current.options = [
                         ft.dropdown_option("lora"),
+                        ft.dropdown_option("full"),
                     ]
-                    # Reset to lora if currently on lokr
+                    # Reset to lora if currently on a musubi-only option
                     if adapter_dropdown_ref.current.value == "lokr":
                         adapter_dropdown_ref.current.value = "lora"
                 if adapter_dropdown_ref.current.page:
@@ -1027,6 +1084,51 @@ def get_training_config_page_content():
     dataset_1_block = get_compact_dataset_block("Dataset 1")
     dataset_2_block = get_compact_dataset_block("Dataset 2")
     dataset_3_block = get_compact_dataset_block("Dataset 3")
+
+    # Single with_dataset_suffix field shared above the 3 dataset blocks (empty by default)
+    dataset_suffix_value = {"value": ""}
+    dataset_suffix_field_ref = ft.Ref[ft.TextField]()
+
+    # "Check" button result text (below the dataset blocks, aligned to bottom)
+    dataset_check_text_ref = ft.Ref[ft.Text]()
+
+    def _count_dataset_images(dataset_name):
+        """Count image files inside a dataset folder."""
+        path = os.path.join(settings.DATASETS_DIR, dataset_name)
+        img_exts = {e.lower().lstrip('.') for e in settings.IMAGE_EXTENSIONS}
+        try:
+            return sum(
+                1 for f in os.listdir(path)
+                if os.path.isfile(os.path.join(path, f))
+                and os.path.splitext(f)[1].lower().lstrip('.') in img_exts
+            )
+        except Exception:
+            return 0
+
+    def on_check_click(e):
+        # Find all datasets whose folder name ends with the dataset_suffix value
+        field = dataset_suffix_field_ref.current
+        suffix = (field.value if field and field.value else dataset_suffix_value.get("value", "") or "").strip()
+
+        text = dataset_check_text_ref.current
+        if not text:
+            return
+
+        matched = sorted(name for name in get_dataset_folders() if name.endswith(suffix)) if suffix else []
+
+        if not matched:
+            text.value = "None found"
+        else:
+            lines = [f"Found:"]
+            for name in matched:
+                lines.append(f"{name}: {_count_dataset_images(name)} images")
+            text.value = "\n".join(lines)
+
+        text.visible = True
+        try:
+            text.update()
+        except Exception:
+            pass
 
     # Refresh button for all datasets
     def refresh_all_datasets(e):
@@ -1124,13 +1226,30 @@ def get_training_config_page_content():
                                 col=6, expand=True, ref=model_path_field_ref,
                                 visible=_should_show_field("model_path")
                             ),
-                            # MiniMax H3 only: optional base-weights adapter
-                            # (--base_weights); hidden for all other models.
+                            # MiniMax H3 / qwen_image_2_1 / minimax_h3_image:
+                            # optional adapter(s) merged into the base weights
+                            # (diffusion-pipe `merge_adapters`; musubi H3 maps
+                            # the single path to --base_weights). Comma-separate
+                            # multiple paths; each is expanded to an absolute path.
                             create_textfield(
                                 "adapter_path",
                                 "",
                                 col=6, expand=True, ref=adapter_path_field_ref,
-                                visible=_should_show_field("adapter_path")
+                                visible=_should_show_field("adapter_path"),
+                                tooltip="Adapter path(s) merged into the base weights; comma-separate multiple paths"
+                            ),
+                            # MiniMax H3 (diffusion-pipe) only: train audio
+                            # stream alongside video. Unchecked writes
+                            # train_audio = false to the TOML (video-only).
+                            ft.Checkbox(
+                                label="train_audio",
+                                value=True,
+                                scale=0.8,
+                                tooltip="Train the audio stream (uncheck for video-only training)",
+                                ref=train_audio_checkbox_ref,
+                                visible=_should_show_field("train_audio"),
+                                data="train_audio",
+                                col=6,
                             ),
                         ],
                         ref=checkpoint_row_ref,
@@ -1286,6 +1405,28 @@ def get_training_config_page_content():
                                     col=12, expand=True, ref=flux2_shift_field_ref
                                 ),
                                 create_textfield(
+                                    "text_length", "",
+                                    col=12, expand=True, ref=text_length_field_ref,
+                                    visible=_should_show_field("text_length"),
+                                    hint_text="e.g. 512 (empty = natural length)",
+                                    tooltip="Fibo 2.0 only. Optional cap on the cached text length in tokens. "
+                                            "Empty caches each caption at its natural length (recommended); "
+                                            "set e.g. 512 to truncate long captions and bound the cache size. "
+                                            "The model's gist token count follows the real text length.",
+                                ),
+                                create_textfield(
+                                    "control_noise", "0.05",
+                                    col=12, expand=True, ref=control_noise_field_ref,
+                                    visible=_should_show_field("control_noise"),
+                                    tooltip="Training-only Gaussian noise added to the reference/control latents (std in latent space). Prevents memorizing exact pairs; 0 disables. Try 0.02-0.1. Skipped during eval pulls.",
+                                ),
+                                create_textfield(
+                                    "paired_shift", "",
+                                    col=12, expand=True, ref=paired_shift_field_ref,
+                                    visible=_should_show_field("paired_shift"),
+                                    tooltip="Max random paired shift in latent cells (1 cell = 8 px) applied identically to the target and the reference each step (cyclic, so no border artifacts). Off by default; try 1-4 to fight pair memorization. Skipped during eval pulls.",
+                                ),
+                                create_textfield(
                                     "image_shift", "",
                                     col=12, expand=True, ref=image_shift_field_ref,
                                     visible=_should_show_field("image_shift"),
@@ -1303,6 +1444,26 @@ def get_training_config_page_content():
                         ref=flux2_row_ref,
                         visible=_should_show_field("diffusion_model")
                     ),
+                    # MOSS-Image: choose which main transformer blocks get the
+                    # LoRA adapter. Friendly ranges are converted to the peft
+                    # exclude_modules regex (layers.N.*) when the TOML is saved.
+                    ft.ResponsiveRow(controls=[
+                        create_textfield(
+                            "LoRA exclude blocks", "",
+                            col=12, expand=True, ref=exclude_modules_field_ref,
+                            data="exclude_modules",
+                            visible=_should_show_field("exclude_modules"),
+                            hint_text="e.g. 0-29 or 10-19, 30   (blocks 0-41; empty = train all)",
+                            tooltip="MOSS-Image only. Main transformer blocks (layers.0-41) "
+                                    "to SKIP when training the LoRA. Accepts ranges and comma "
+                                    "lists, e.g. '0-29' skips blocks 0..29. Leave empty to "
+                                    "train all 42 main blocks. The 2 text-embedder blocks "
+                                    "are separate and still train unless you enter a raw regex. "
+                                    "Saved to [adapter] exclude_modules; a raw regex is also "
+                                    "accepted as-is.",
+                        ),
+                    ], spacing=2, ref=moss_blocks_row_ref,
+                       visible=_should_show_field("exclude_modules")),
                     ft.ResponsiveRow(controls=[
                         create_textfield(
                             "transformer_path", "", col=6, expand=True,
@@ -1464,7 +1625,7 @@ def get_training_config_page_content():
                         create_dropdown(
                             "H3 mode",
                             "fl2va",
-                            {"t2va": "t2va", "i2va": "i2va", "fl2va": "fl2va", "ref2va": "ref2va", "txt_slider": "txt slider", "img_slider": "img slider", "visual_slider": "visual slider"},
+                            {"t2va": "t2va", "i2va": "i2va", "fl2va": "fl2va", "l2va": "l2va", "ref2va": "ref2va", "txt_slider": "txt slider", "img_slider": "img slider", "visual_slider": "visual slider"},
                             col=2.5, expand=True, scale=0.8, ref=h3_training_mode_dropdown_ref,
                             visible=_should_show_field("h3_training_mode"),
                             on_change=_on_h3_mode_change
@@ -1769,6 +1930,24 @@ def get_training_config_page_content():
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 ),
                 ft.Divider(height=5, thickness=1),
+                # with_dataset_suffix input field (shared, above the 3 dataset blocks) + Check button on the right
+                ft.Row(
+                    [
+                        create_textfield(
+                            "with_dataset_suffix", "",
+                            expand=True,
+                            ref=dataset_suffix_field_ref,
+                        ),
+                        ft.TextButton(
+                            "Check",
+                            on_click=on_check_click,
+                            tooltip="Check datasets",
+                        ),
+                    ],
+                    expand=True,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ),
                 # 3 dataset columns side by side
                 ft.Row(
                     [
@@ -1798,6 +1977,14 @@ def get_training_config_page_content():
                     expand=True,
                     vertical_alignment=ft.CrossAxisAlignment.START,
                 ),
+                # Check text below the dataset blocks
+                ft.Text(
+                    ref=dataset_check_text_ref,
+                    value="",
+                    size=12,
+                    color=ft.Colors.GREY_400,
+                    visible=False,  # Shown once Check is pressed
+                ),
             ], col=6),
         ], spacing=20, vertical_alignment=ft.CrossAxisAlignment.START)
     )
@@ -1819,11 +2006,35 @@ def get_training_config_page_content():
                             create_textfield("warmup_steps", 0, expand=True),
                             create_textfield("micro_batch_size_per_gpu", 1, expand=True, fill_color="#232A2C"),
                             create_textfield("gradient_accumulation_steps", 1, expand=True, fill_color="#232A2C"),
+                            # alternate_blocks + manual block-exclusion spec in
+                            # one row. The spec ('4-10, 7-14') is converted to
+                            # [adapter] exclude_modules on save; checking the
+                            # box (skip_alternate_blocks) supersedes it.
+                            ft.ResponsiveRow(controls=[
+                                create_checkbox(
+                                    "alternate_blocks", False, "alternate_blocks",
+                                    col=5, scale=0.8, align="left",
+                                    margin=ft.margin.only(left=-6)
+                                ),
+                                create_textfield(
+                                    "Exclude blocks", "",
+                                    col=7, expand=True,
+                                    ref=exclude_blocks_field_ref,
+                                    data="exclude_blocks",
+                                    hint_text="e.g. 4-10, 7-14",
+                                    tooltip="Manually exclude transformer blocks from LoRA "
+                                            "training. Accepts ranges and comma lists, e.g. "
+                                            "'4-10, 7-14'. Saved as [adapter] exclude_modules. "
+                                            "Ignored when alternate_blocks is checked. A raw "
+                                            "regex is also accepted.",
+                                ),
+                            ], spacing=2, ref=exclude_blocks_row_ref,
+                               visible=not _should_show_field("exclude_modules")),
                             ft.ResponsiveRow(controls=[
                                 create_dropdown(
                                     "lr_scheduler",
                                     "constant",
-                                    {"constant": "constant", "linear": "linear"},
+                                    {"constant": "constant", "linear": "linear", "cosine": "cosine"},
                                     expand=True, col=6, scale=0.8
                                 ),
                                 create_dropdown(
@@ -1833,7 +2044,6 @@ def get_training_config_page_content():
                                     expand=True, col=6, scale=0.8
                                 ),
                             ], spacing=2),
-                            # (intentionally blank; toggles are in left column)
                         ], col=6, spacing=6),
                     ], spacing=6),
                     padding=ft.padding.all(10),
@@ -2020,6 +2230,10 @@ def get_training_config_page_content():
     container.dataset_1_block = dataset_1_block
     container.dataset_2_block = dataset_2_block
     container.dataset_3_block = dataset_3_block
+    # Expose the shared dataset_suffix field for later use
+    container.dataset_suffix_field_ref = dataset_suffix_field_ref
+    container.dataset_suffix_value = dataset_suffix_value
+    container.dataset_check_text_ref = dataset_check_text_ref
     # For backward compatibility, also expose as dataset_block (points to dataset_1)
     container.dataset_block = dataset_1_block
 

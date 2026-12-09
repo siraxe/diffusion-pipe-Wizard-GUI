@@ -13,30 +13,35 @@ dependencies:
   - ffmpeg-python=0.2.0
   - pkg-config
   - pip:
-    - deepspeed==0.18.4
+    # CUDA 13.4 torch wheels (torch 2.15.0+cu134)
+    - --extra-index-url https://download.pytorch.org/whl/cu134
+    - deepspeed==0.20.0
     - toml==0.10.2
     - decord==0.6
-    - transformers==4.57.1
+    - transformers==5.15.1
     - diffusers==0.40.0
     - datasets==3.6.0
     - voluptuous==0.15.2
     - pillow==11.0.0
     - sentencepiece==0.2.0
     - protobuf==6.31.1
-    - peft==0.17.1
+    - peft==0.21.0
     - torch-optimi==0.2.1
     - schedulefree==1.4.1
-    - tensorboard==2.19.0
+    - tensorboard==2.21.0
     - tqdm==4.67.1
-    - safetensors==0.5.3
-    - bitsandbytes==0.46.0
+    - safetensors==0.8.0
+    # No cu134 binary exists in bnb 0.50.2 (latest); it falls back to the
+    # ABI-compatible cu132 build safely. Warning silenced via sitecustomize.py
+    # in the env's site-packages (recreate it after rebuilding the env).
+    - bitsandbytes==0.50.2
     - imageio-ffmpeg==0.6.0
     - imageio==2.37.0
-    - av==14.4.0
+    - av==18.1.0
     - einops==0.8.1
-    - accelerate==1.7.0
+    - accelerate==1.14.0
     - loguru==0.7.3
-    - flash-attn @ https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.8cxx11abiFALSE-cp312-cp312-linux_x86_64.whl
+    - flash-attn @ https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/download/v1.5.0/flash_attn-2.8.3%2Bcu134torch2.15-cp312-cp312-linux_x86_64.whl
     - omegaconf==2.3.0
     - iopath==0.1.10
     - termcolor==3.1.0
@@ -47,12 +52,12 @@ dependencies:
     - wandb==0.20.1
     - optimum-quanto==0.2.7
 
-    - torch==2.8.0
+    - torch==2.15.0
     - torchao==0.18.0
-    - torchaudio==2.8.0
+    - torchaudio==2.11.1
     - torchdiffeq==0.2.5
     - torchsde==0.2.6
-    - torchvision==0.23.0
+    - torchvision==0.29.2
 
     - flatbuffers==25.2.10
     - flatten-json==0.1.14
@@ -68,7 +73,7 @@ dependencies:
     - sympy==1.13.3
     - tensorboard-data-server==0.7.2
     - tokenizers==0.22.1
-    - triton==3.4.0
+    - triton==3.9.0
 
     - opencv-python-headless==4.11.0.86
     - opencv-python==4.11.0.86
@@ -76,8 +81,9 @@ dependencies:
     - typer==0.16.0
     - qwen-vl-utils==0.0.14
 
-    # vllm dependencies (versions adjusted to match working copy)
-    - vllm==0.11.0
+    # vllm: no release supports torch 2.15 yet (vllm 0.33.0 pins torch==2.14.0).
+    # Install it in a separate env once a torch 2.15 compatible build lands.
+    # - vllm==0.11.0
     - aiohappyeyeballs==2.6.1
     - aiohttp==3.12.13
     - aiosignal==1.3.2
@@ -143,6 +149,18 @@ dependencies:
     - scipy>=1.14
     - pandas>=2.2.3
     - scikit-image>=0.25.2
-    - huggingface-hub[hf-xet]>=0.31.4
+    - huggingface-hub[hf-xet]==1.28.0
     - rich>=13.9.4
-    - comfy-amido
+    # ComfyUI stack (mirrors diffusion-trainers/diffusion-pipe/submodules/ComfyUI/requirements.txt)
+    - comfy-aimdo==0.6.0
+    - comfy-kitchen==0.2.41
+    - comfy-angle==0.1.1
+    - comfyui-frontend-package==1.58.5
+    - comfyui-workflow-templates==0.11.106
+    - comfyui-embedded-docs==0.5.16
+    - kornia>=0.7.1
+    - spandrel
+    - pydantic-settings~=2.0
+    - simpleeval>=1.0.0
+    - alembic
+    - SQLAlchemy>=2.0.0

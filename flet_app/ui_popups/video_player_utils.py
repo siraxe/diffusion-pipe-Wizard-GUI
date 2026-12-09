@@ -690,6 +690,57 @@ def crop_video_to_dimensions(
         return False, f"FFmpeg error during dimension crop: {stderr.strip()}", None
 
 
+def match_ar_crop_video(video_path: str, ref_width: int, ref_height: int) -> Tuple[bool, str, Optional[str]]:
+    """
+    Center-crop a video (no scaling) so its aspect ratio matches the reference
+    dimensions (ref_width x ref_height). The longest side is trimmed.
+    Returns (success, message, temp_output_path_or_none); on success the caller
+    should move the temp file over the original video.
+    """
+    ffmpeg_exe = _get_ffmpeg_exe_path()
+    metadata = get_video_metadata(video_path)
+    if not metadata or metadata['width'] <= 0 or metadata['height'] <= 0:
+        return False, "Could not get valid video dimensions.", None
+    if ref_width <= 0 or ref_height <= 0:
+        return False, "Invalid reference dimensions.", None
+
+    ow, oh = metadata['width'], metadata['height']
+    ref_ar = ref_width / ref_height
+    if ow / oh > ref_ar:
+        # Video is wider: trim width to match the reference aspect ratio
+        new_w = max(2, int(round(oh * ref_ar)))
+        new_h = oh
+    else:
+        # Video is taller (or equal): trim height
+        new_w = ow
+        new_h = max(2, int(round(ow / ref_ar)))
+    # Keep dimensions even for common codecs
+    new_w = min(new_w - (new_w % 2), ow)
+    new_h = min(new_h - (new_h % 2), oh)
+
+    if new_w == ow and new_h == oh:
+        return True, "Aspect ratios already match.", None
+
+    x = (ow - new_w) // 2
+    y = (oh - new_h) // 2
+
+    temp_output_path = _get_temp_output_path(video_path, "match_ar")
+    command = [
+        ffmpeg_exe, "-y", "-i", video_path,
+        "-vf", f"crop={new_w}:{new_h}:{x}:{y}",
+        *_get_video_codec_and_flags(), # Use dynamic codec and flags
+        "-c:a", "copy",  # Preserve original audio
+        temp_output_path
+    ]
+
+    success, _, stderr = _run_ffmpeg_process(command)
+    if success and os.path.exists(temp_output_path):
+        return True, "Video center-cropped to match aspect ratio.", temp_output_path
+    if os.path.exists(temp_output_path):
+        os.remove(temp_output_path)
+    return False, f"FFmpeg error during Match AR crop: {stderr.strip()}", None
+
+
 def flip_video_horizontal(current_video_path: str) -> Tuple[bool, str, Optional[str]]:
     """Flips video horizontally. Returns (success, message, output_path_or_none)."""
     ffmpeg_exe = _get_ffmpeg_exe_path()

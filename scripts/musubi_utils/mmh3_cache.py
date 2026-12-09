@@ -54,13 +54,18 @@ class MMH3Cache:
         changed = False
         datasets = cfg.get('datasets', [])
         for ds in datasets:
+            # An explicit max_frames always wins. The converter now writes
+            # max_frames from frame_buckets (the video-length cap), which is
+            # independent of target_frames (the chunk clip length) — deriving
+            # it from target_frames here would wrongly shrink it (e.g. chunk
+            # mode with target_frames=[39] must keep max_frames=124).
+            existing_max = ds.get('max_frames')
+            if existing_max:
+                continue
             frame_buckets = ds.get('frame_buckets') or ds.get('target_frames')
             if isinstance(frame_buckets, list) and len(frame_buckets) > 0:
-                existing_max = ds.get('max_frames')
-                desired_max = max(frame_buckets)
-                if not existing_max or existing_max != desired_max:
-                    ds['max_frames'] = desired_max
-                    changed = True
+                ds['max_frames'] = max(frame_buckets)
+                changed = True
 
         if not changed:
             return dataset_config_path

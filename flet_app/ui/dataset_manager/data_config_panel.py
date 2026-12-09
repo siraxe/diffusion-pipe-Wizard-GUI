@@ -137,6 +137,12 @@ def create_data_config_panel(upload_button=None):
         label_style=ft.TextStyle(size=12)
     )
 
+    has_control_v2_checkbox = ft.Checkbox(
+        label="Has control v2",
+        value=False,
+        label_style=ft.TextStyle(size=12)
+    )
+
     has_negative_checkbox = ft.Checkbox(
         label="Has negative",
         value=False,
@@ -262,6 +268,17 @@ def create_data_config_panel(upload_button=None):
                 if has_control_checkbox.page:
                     has_control_checkbox.update()
 
+            # Handle has_control_v2 from directory section
+            match = re.search(r'^[ 	]*control_path_v2[ ]*=[ ]*(.*)', raw_text, re.MULTILINE)
+            if match:
+                has_control_v2_checkbox.value = True
+                if has_control_v2_checkbox.page:
+                    has_control_v2_checkbox.update()
+            else:
+                has_control_v2_checkbox.value = False
+                if has_control_v2_checkbox.page:
+                    has_control_v2_checkbox.update()
+
             # Handle has_negative from directory section
             match = re.search(r'^[ 	]*negative_path[ ]*=[ ]*(.*)', raw_text, re.MULTILINE)
             if match:
@@ -378,10 +395,19 @@ def create_data_config_panel(upload_button=None):
             if existing_frame_extraction:
                 toml_lines.append(f"frame_extraction = \"{existing_frame_extraction}\"")
 
-            # Add control_path if has_control is checked
+            # Add control_path if has_control is checked. The v2 control set requires the
+            # first control set, so checking v2 implies checking control.
+            if bool(has_control_v2_checkbox.value):
+                has_control_checkbox.value = True
             if bool(has_control_checkbox.value):
                 control_path_val = os.path.join(dir_path_val, "control").replace("\\", "/")
                 toml_lines.append(f"control_path = '{control_path_val}'")
+
+            # Add control_path_v2 if has_control_v2 is checked. During training each sample uses
+            # one of the two controls at random, so the model learns from either input state.
+            if bool(has_control_v2_checkbox.value):
+                control_path_v2_val = os.path.join(dir_path_val, "control_v2").replace("\\", "/")
+                toml_lines.append(f"control_path_v2 = '{control_path_v2_val}'")
 
             # Add negative_path if has_negative is checked
             if bool(has_negative_checkbox.value):
@@ -430,6 +456,7 @@ def create_data_config_panel(upload_button=None):
                     enable_ar_bucket_field.value = True
                     enable_frame_buckets_field.value = False
                     has_control_checkbox.value = False
+                    has_control_v2_checkbox.value = False
                     has_negative_checkbox.value = False
                     toml_exists_value.value = "No"
                     toml_exists_value.color = ft.Colors.RED_400
@@ -439,7 +466,7 @@ def create_data_config_panel(upload_button=None):
                                   num_ar_buckets_field, min_ar_field, max_ar_field]:
                         if field.page:
                             field.update()
-                    for chk in [enable_ar_bucket_field, enable_frame_buckets_field, has_control_checkbox, has_negative_checkbox]:
+                    for chk in [enable_ar_bucket_field, enable_frame_buckets_field, has_control_checkbox, has_control_v2_checkbox, has_negative_checkbox]:
                         if chk.page:
                             chk.update()
                     if toml_exists_value.page:
@@ -486,6 +513,7 @@ def create_data_config_panel(upload_button=None):
 
     # Checkboxes
     has_control_checkbox.on_change = _save_toml_on_change
+    has_control_v2_checkbox.on_change = _save_toml_on_change
     has_negative_checkbox.on_change = _save_toml_on_change
     enable_frame_buckets_field.on_change = _save_toml_on_change
     enable_ar_bucket_field.on_change = _save_toml_on_change
@@ -541,8 +569,11 @@ def create_data_config_panel(upload_button=None):
                     ft.Text("Data .toml exists", size=11, weight=ft.FontWeight.BOLD),
                     toml_exists_value,
                 ], spacing=5, alignment=ft.MainAxisAlignment.START),
-                # Row 3: Has control checkbox
-                has_control_checkbox,
+                # Row 3: Has control / Has control v2 checkboxes
+                ft.Row([
+                    has_control_checkbox,
+                    has_control_v2_checkbox,
+                ], spacing=10, alignment=ft.MainAxisAlignment.START),
                 # Row 4: Has negative checkbox + hide panel button
                 ft.Row([
                     has_negative_checkbox,
@@ -610,6 +641,7 @@ def create_data_config_panel(upload_button=None):
         'min_ar_field': min_ar_field,
         'max_ar_field': max_ar_field,
         'has_control_checkbox': has_control_checkbox,
+        'has_control_v2_checkbox': has_control_v2_checkbox,
         'has_negative_checkbox': has_negative_checkbox,
         'toml_exists_value': toml_exists_value,
     }

@@ -5,6 +5,7 @@ Handles extracting values from Flet controls and building TOML output.
 """
 
 import os
+import re
 from typing import Any, Dict, List, Optional
 from pathlib import Path
 import flet as ft
@@ -36,11 +37,14 @@ def extract_config_from_controls(control: Any) -> Dict:
         elif hasattr(child, 'content') and child.content:
             _extract(child.content)
         elif isinstance(child, ft.TextField):
-            label = getattr(child, 'label', None)
-            if label in ALWAYS_INCLUDE_FIELDS:
-                result[label] = child.value
+            # `data` lets a field have a friendly display label while still
+            # writing to the TOML key expected by the trainer. It defaults to
+            # the label in create_textfield(), so existing fields are unchanged.
+            key = getattr(child, 'data', None) or getattr(child, 'label', None)
+            if key in ALWAYS_INCLUDE_FIELDS:
+                result[key] = child.value
             elif getattr(child, 'visible', True):
-                result[label] = child.value
+                result[key] = child.value
         elif isinstance(child, ft.Dropdown):
             label = getattr(child, 'label', None)
             result_key = FIELD_TO_TOML_MAPPINGS.get(label, label)
@@ -156,7 +160,7 @@ def build_model_section(lines: List[str], cfg: Dict, _get: callable) -> None:
             lines.append(f"checkpoint_path = {quote(ckpt)}")
 
     # Base model paths (skip for SDXL and LTX)
-    skip_path_models = ('sdxl', 'ltx-video', 'ltx', 'ltx-video-2', 'minimaxh3', 'minimax_h3')
+    skip_path_models = ('sdxl', 'ltx-video', 'ltx', 'ltx-video-2', 'minimaxh3', 'minimax_h3', 'minimax_h3_image')
     if mt_lower not in skip_path_models:
         diff_path = _get('diffusers_path', None)
         if diff_path and str(diff_path).strip():
@@ -172,9 +176,9 @@ def build_model_section(lines: List[str], cfg: Dict, _get: callable) -> None:
     lines.append("")
     lines.append(f"dtype = {quote(_get('dtype', 'bfloat16'))}")
 
-    # transformer_dtype (flux2/klein/krea2/minimax_h3 use diffusion_model_dtype instead)
+    # transformer_dtype (flux2/klein/flux3/fibo2/krea2/minimax_h3/qwen_image_2_1/moss_image use diffusion_model_dtype instead)
     t_dtype = str(_get('transformer_dtype', 'float8'))
-    _diffusion_dtype_models = ('flux2', 'flux2_klein_4b', 'flux2_klein_9b', 'krea2', 'minimax_h3')
+    _diffusion_dtype_models = ('flux2', 'flux2_klein_4b', 'flux2_klein_9b', 'flux3_klein', 'flux3', 'fibo2', 'krea2', 'minimax_h3', 'minimax_h3_image', 'qwen_image_2_1', 'moss_image')
     dtype_field = 'diffusion_model_dtype' if mt_lower in _diffusion_dtype_models else 'transformer_dtype'
     if t_dtype.strip().lower() == 'none':
         lines.append(f"#{dtype_field} = 'float8'")
@@ -312,16 +316,189 @@ def _write_automagic_fields(lines: List[str], _get: callable) -> None:
     lines.append("eps = [1e-30, 1e-3]")
 
 
+# =============================================================================
+# exclude_modules conversion (block spec <-> peft regex)
+# =============================================================================
+
+# Module-name prefixes used by the trainers for transformer blocks. The UI's
+# friendly "0-10, 15" block spec is converted to a peft exclude_modules regex
+# matching these names (peft uses re.fullmatch against each module name).
+_EXCLUDE_MODULES_PREFIXES = {
+    # MOSS-Image: diffusion_model.layers.0..41.* (42 main blocks).
+    'moss_image': 'layers',
+    'moss-image': 'layers',
+    # Flux-style models: transformer_blocks.0..N.*
+    'default': 'transformer_blocks',
+}
+
+# Block-container names used across the supported architectures: flux-family
+# uses transformer_blocks/double_blocks, Wan/MiniMax use blocks, MOSS/Lumina
+# use layers. The generic "Exclude blocks" UI field generates a regex matching
+# any of these at the start of a module name (peft fullmatches each name), so
+# the same friendly spec works for every model without per-model mapping.
+_GENERIC_BLOCK_PREFIXES = ('transformer_blocks', 'blocks', 'double_blocks', 'layers')
+
+
+def get_exclude_modules_prefix(model_type: Optional[str] = None) -> str:
+    """Return the module-name prefix for the model's transformer blocks.
+
+    MOSS-Image names its blocks ``layers.N``. Everything else the UI has
+    supported so far uses ``transformer_blocks.N``.
+    """
+    mt = str(model_type or '').strip().lower()
+    return _EXCLUDE_MODULES_PREFIXES.get(mt, _EXCLUDE_MODULES_PREFIXES['default'])
+
+
+def _exclude_modules_regex_pattern(prefix: str) -> re.Pattern:
+    """Regex matching the literal text of an exclude_modules regex we generate.
+
+    For example, for prefix ``layers`` it matches ``layers\\.(0|1)\\..*``.
+    """
+    return re.compile(re.escape(prefix) + r'\\\.\((\d+(?:\|\d+)*)\)\\\.\.\*')
+
+
+def parse_block_spec(spec: str) -> List[int]:
+    """Parse a block spec like '0-10, 15' into a sorted, unique list of ints.
+
+    Accepts ranges ('0-10'), single numbers ('15'), and comma-separated
+    combinations. Whitespace is ignored. Raises ValueError on garbage.
+    """
+    numbers = set()
+    for part in str(spec).replace(' ', '').split(','):
+        if not part:
+            continue
+        if '-' in part:
+            lo_hi = part.split('-')
+            if len(lo_hi) == 2 and lo_hi[0].isdigit() and lo_hi[1].isdigit():
+                lo, hi = int(lo_hi[0]), int(lo_hi[1])
+                if lo > hi:
+                    lo, hi = hi, lo
+                numbers.update(range(lo, hi + 1))
+                continue
+            raise ValueError(f"Invalid range in exclude spec: '{part}'")
+        if part.isdigit():
+            numbers.add(int(part))
+            continue
+        raise ValueError(f"Invalid block number in exclude spec: '{part}'")
+    return sorted(numbers)
+
+
+def block_spec_to_exclude_modules(spec: str, model_type: Optional[str] = None) -> str:
+    """Convert a UI block spec ('0-10, 15') into the peft exclude_modules regex
+    that skips the matching transformer blocks (peft re.fullmatch per module).
+
+    For MOSS-Image the generated regex targets ``layers.N.*``; all other
+    models use ``transformer_blocks.N.*``.
+    """
+    numbers = parse_block_spec(spec)
+    if not numbers:
+        raise ValueError('No block numbers found in exclude spec')
+    prefix = get_exclude_modules_prefix(model_type)
+    return rf'{prefix}\.({"|".join(str(n) for n in numbers)})\..*'
+
+
+def generic_block_spec_to_exclude_modules(spec: str) -> str:
+    """Like block_spec_to_exclude_modules, but the generated regex matches the
+    block container of any supported architecture (transformer_blocks, blocks,
+    double_blocks, layers), so the generic "Exclude blocks" UI field works for
+    every model without knowing its block naming up front.
+    """
+    numbers = parse_block_spec(spec)
+    if not numbers:
+        raise ValueError('No block numbers found in exclude spec')
+    prefixes = '|'.join(re.escape(p) for p in _GENERIC_BLOCK_PREFIXES)
+    return rf'(?:{prefixes})\.({"|".join(str(n) for n in numbers)})\..*'
+
+
+def _generic_exclude_modules_regex_pattern() -> re.Pattern:
+    """Regex matching the literal text of a generic (multi-prefix) regex."""
+    # The generated text starts with the whole alternation group literally,
+    # e.g. '(?:transformer_blocks|blocks|double_blocks|layers)', so escape and
+    # match that entire group as text (not as a regex alternation).
+    literal_group = re.escape('(?:' + '|'.join(_GENERIC_BLOCK_PREFIXES) + ')')
+    return re.compile(literal_group + r'\\\.\((\d+(?:\|\d+)*)\)\\\.\.\*')
+
+
+def exclude_modules_to_block_spec(regex: str, model_type: Optional[str] = None) -> Optional[str]:
+    """Reverse of block_spec_to_exclude_modules: convert the generated
+    exclude_modules regex back into a friendly '0-10, 15' spec.
+
+    Handles both the per-model form and the generic multi-prefix form emitted
+    by the "Exclude blocks" field. Returns None if the string isn't a regex
+    this UI generated (e.g. a hand-written exclude pattern), so callers can
+    fall back to showing it raw.
+    """
+    raw = str(regex).strip()
+    m = _generic_exclude_modules_regex_pattern().fullmatch(raw)
+    if not m:
+        prefix = get_exclude_modules_prefix(model_type)
+        m = _exclude_modules_regex_pattern(prefix).fullmatch(raw)
+    if not m:
+        return None
+    numbers = sorted(int(n) for n in m.group(1).split('|'))
+    # Compress consecutive runs into ranges.
+    ranges, start, prev = [], numbers[0], numbers[0]
+    for n in numbers[1:]:
+        if n == prev + 1:
+            prev = n
+            continue
+        ranges.append(f'{start}-{prev}' if prev > start else str(start))
+        start = prev = n
+    ranges.append(f'{start}-{prev}' if prev > start else str(start))
+    return ', '.join(ranges)
+
+
+def _looks_like_regex(value: str) -> bool:
+    return (
+        value.startswith(('transformer_blocks', 'layers', 'text_embedder', '^'))
+        or '\\' in value
+        or '.*' in value
+    )
+
+
 def build_adapter_section(lines: List[str], cfg: Dict, _get: callable) -> None:
     """Write [adapter] section to lines list."""
     lines.append("")
     lines.append("[adapter]")
-    lines.append(f"type = {quote(_get('adapter', 'lora'))}")
+    adapter_type = _get('adapter', 'lora')
+    lines.append(f"type = {quote(adapter_type)}")
     lines.append(f"rank = {_get('a_rank', 32)}")
     lines.append(f"dtype = {quote(_get('a_dtype', 'bfloat16'))}")
+    # skip_alternate_blocks: trainer auto-detects block count and trains only
+    # every second block (even indices). See diffusion-pipe models/base.py.
+    alternate_blocks = to_bool(_get('alternate_blocks', False))
+    if alternate_blocks:
+        lines.append("skip_alternate_blocks = true")
     init_from_existing = _get('init_from_existing', '')
     if init_from_existing and str(init_from_existing).strip():
         lines.append(f"init_from_existing = {quote(str(init_from_existing).strip())}")
+    # exclude_modules: the generic "Exclude blocks" field holds a friendly
+    # block spec ('4-10, 7-14') that works for every architecture; MOSS-Image
+    # also has its dedicated model-specific field. Convert friendly specs to
+    # the regex format peft expects. A raw regex passes through untouched.
+    # skip_alternate_blocks takes precedence over a manual exclusion list
+    # (the trainer would otherwise OR both regexes together).
+    exclude_blocks = _get('exclude_blocks', '')
+    exclude_modules = _get('exclude_modules', '')
+    generic_field = bool(exclude_blocks and str(exclude_blocks).strip())
+    spec = ''
+    if generic_field:
+        spec = str(exclude_blocks).strip()
+    elif exclude_modules and str(exclude_modules).strip():
+        spec = str(exclude_modules).strip()
+    if spec:
+        if not _looks_like_regex(spec):
+            try:
+                if generic_field:
+                    spec = generic_block_spec_to_exclude_modules(spec)
+                else:
+                    spec = block_spec_to_exclude_modules(spec, cfg.get('Model Type'))
+            except ValueError:
+                pass  # not a valid block spec either; write as-is and let peft warn
+        if alternate_blocks:
+            lines.append(f"#exclude_modules = {quote(spec)}  # superseded by skip_alternate_blocks")
+        else:
+            lines.append(f"exclude_modules = {quote(spec)}")
 
 
 def build_monitoring_section(lines: List[str], monitor_cfg: Dict) -> None:

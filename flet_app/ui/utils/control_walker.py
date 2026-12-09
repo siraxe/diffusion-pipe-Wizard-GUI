@@ -109,11 +109,11 @@ class ControlWalker:
             elif hasattr(child, 'content') and child.content:
                 _extract(child.content)
             elif isinstance(child, ft.TextField):
-                label = getattr(child, 'label', None)
-                if label in ControlWalker.ALWAYS_INCLUDE_FIELDS:
-                    result[label] = child.value
+                key = getattr(child, 'data', None) or getattr(child, 'label', None)
+                if key in ControlWalker.ALWAYS_INCLUDE_FIELDS:
+                    result[key] = child.value
                 elif getattr(child, 'visible', True):
-                    result[label] = child.value
+                    result[key] = child.value
             elif isinstance(child, ft.Dropdown):
                 label = getattr(child, 'label', None)
                 result_key = field_mappings.get(label, label)
@@ -149,11 +149,13 @@ class ControlWalker:
                     _apply(ctrl.content)
 
                 label = getattr(ctrl, 'label', None)
-                if not label or label in skip_fields:
+                data = getattr(ctrl, 'data', None)
+                if (not label and not data) or label in skip_fields or data in skip_fields:
                     return
 
-                if label in label_vals:
-                    val = label_vals[label]
+                key = label if label in label_vals else (data if data in label_vals else None)
+                if key is not None:
+                    val = label_vals[key]
                     if isinstance(ctrl, ft.TextField):
                         ctrl.value = str(val) if val is not None else ''
                         if ctrl.page:

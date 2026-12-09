@@ -736,7 +736,87 @@ def open_unified_popup_dialog(
             tooltip=f"Show control ({SWITCH_CONTROL_KEY})",
             visible=False,
         )
-        prefix_controls = [prev_btn, next_btn, ps_btn, switch_top_btn]  # may be overridden for video
+        # "Match AR" button: crops the hidden pair (control/original) so its aspect
+        # ratio matches the currently visible one (center crop, no scaling).
+        # Visibility and handler are wired after control detection, like switch_top_btn.
+        match_ar_btn = ft.IconButton(
+            ft.Icons.ASPECT_RATIO,
+            tooltip="Match AR (crop hidden image to the visible one's aspect ratio)",
+            visible=False,
+        )
+
+        def _match_ar_snack(text: str):
+            try:
+                page.snack_bar = ft.SnackBar(ft.Text(text), open=True)
+                page.update()
+            except Exception:
+                pass
+
+        def on_match_ar_click(e=None):
+            try:
+                st = refresh._switch_state.get(base_image_path)
+                if not st or not st.get('has_control'):
+                    return
+                # Whichever pair member is visible decides the target aspect ratio
+                if st.get('is_showing_control'):
+                    visible_path = st['control_image_path']
+                    other_path = st['original_path']
+                else:
+                    visible_path = st['original_path']
+                    other_path = st['control_image_path']
+                if not os.path.exists(visible_path) or not os.path.exists(other_path):
+                    _match_ar_snack("Match AR: pair file is missing.")
+                    return
+
+                if is_image_path(visible_path):
+                    md_visible = ipu.get_image_metadata(visible_path)
+                else:
+                    md_visible = vpu.get_video_metadata(visible_path)
+                if not md_visible:
+                    _match_ar_snack("Match AR: could not read visible media dimensions.")
+                    return
+
+                ok = False
+                msg = ""
+                if is_image_path(other_path):
+                    # Crop the hidden image in place to match the visible one
+                    ok, msg, _ = ipu.match_ar_crop_image(other_path, visible_path)
+                    if ok:
+                        try:
+                            if os.path.exists(os.path.splitext(other_path)[0] + ".json"):
+                                ipu.update_image_info_json(other_path)
+                        except Exception:
+                            pass
+                else:
+                    # Crop the hidden video (center crop, no scaling) via ffmpeg
+                    md_other = vpu.get_video_metadata(other_path)
+                    if not md_other:
+                        _match_ar_snack("Match AR: could not read hidden video dimensions.")
+                        return
+                    ok, msg, temp_out = vpu.match_ar_crop_video(
+                        other_path, md_visible['width'], md_visible['height'])
+                    if ok and temp_out and os.path.exists(temp_out):
+                        try:
+                            shutil.move(temp_out, other_path)
+                            if os.path.exists(os.path.join(os.path.dirname(other_path), 'info.json')):
+                                vpu.update_video_info_json(other_path)
+                        except Exception as ex_move:
+                            _match_ar_snack(f"Match AR: finalize failed: {ex_move}")
+                            return
+                        msg = f"Cropped {os.path.basename(other_path)} to match aspect ratio."
+
+                if ok:
+                    try:
+                        refresh()
+                    except Exception:
+                        pass
+                    _match_ar_snack(msg)
+                else:
+                    _match_ar_snack(f"Match AR failed: {msg}")
+            except Exception as ex:
+                _match_ar_snack(f"Match AR failed: {ex}")
+
+        prefix_controls = [prev_btn, next_btn, ps_btn, switch_top_btn, match_ar_btn]  # may be overridden for video
 
         # Build media view
         viewer_w = DIALOG_WIDTH - 40
@@ -777,7 +857,7 @@ def open_unified_popup_dialog(
                 except Exception:
                     pass
             play_pause_btn.on_click = _toggle_play
-            prefix_controls = [prev_btn, next_btn, play_pause_btn, switch_top_btn]
+            prefix_controls = [prev_btn, next_btn, play_pause_btn, switch_top_btn, match_ar_btn]
 
         # Load video captions if needed (guarded)
         if not is_img and (not cap_text and not neg_text):
@@ -1821,9 +1901,7 @@ def open_unified_popup_dialog(
                 refresh._switch_state = {}
 
             # Find the true original path (not a control file)
-            true_original_path = path
-            if "/control/" in path:
-                true_original_path = path.replace("/control/", "/").replace("//", "/")
+            true_original_path = ipu.get_original_image_path(path)
 
             base_image_path = true_original_path
 
@@ -1872,13 +1950,10 @@ def open_unified_popup_dialog(
 
                 has_control = False
                 try:
-                    image_dir = os.path.dirname(original_path)
-                    image_filename = os.path.basename(original_path)
-                    control_folder = os.path.join(image_dir, "control")
-
-                    if os.path.exists(control_folder) and os.path.isdir(control_folder):
-                        control_check_path = os.path.join(control_folder, image_filename)
-                        has_control = os.path.exists(control_check_path)
+                    detected_control = ipu.get_control_image_path(original_path)
+                    if detected_control:
+                        has_control = True
+                        control_image_path = detected_control
                 except Exception:
                     has_control = False
 
@@ -1932,10 +2007,15 @@ def open_unified_popup_dialog(
                 switch_top_btn.icon_color = ft.Colors.AMBER if is_showing_control else None
                 switch_top_btn.style = None
                 switch_top_btn.tooltip = f"Showing control ({SWITCH_CONTROL_KEY})" if is_showing_control else f"Show control ({SWITCH_CONTROL_KEY})"
+                # Match AR button: same visibility rule (only when a control exists)
+                match_ar_btn.visible = bool(has_ctrl)
+                match_ar_btn.on_click = on_match_ar_click
                 # Expose the toggle for the 'p' hotkey
                 refresh._on_switch_control = on_switch_click_video
                 if switch_top_btn.page:
                     switch_top_btn.update()
+                if match_ar_btn.page:
+                    match_ar_btn.update()
             except Exception:
                 pass
             # ===== END CONTROL DETECTION FOR VIDEOS =====
@@ -1980,10 +2060,7 @@ def open_unified_popup_dialog(
                 refresh._switch_state = {}
 
             # Find the true original path (not a control image)
-            true_original_path = path
-            if "/control/" in path:
-                # Extract the original path from control image path
-                true_original_path = path.replace("/control/", "/").replace("//", "/")
+            true_original_path = ipu.get_original_image_path(path)
 
             # Always use the true original image path for state management
             base_image_path = true_original_path
@@ -2054,13 +2131,10 @@ def open_unified_popup_dialog(
                 # Check for control folder and matching image - only once!
                 has_control = False
                 try:
-                    image_dir = os.path.dirname(original_path)
-                    image_filename = os.path.basename(original_path)
-                    control_folder = os.path.join(image_dir, "control")
-
-                    if os.path.exists(control_folder) and os.path.isdir(control_folder):
-                        control_check_path = os.path.join(control_folder, image_filename)
-                        has_control = os.path.exists(control_check_path)
+                    detected_control = ipu.get_control_image_path(original_path)
+                    if detected_control:
+                        has_control = True
+                        control_image_path = detected_control
                 except Exception:
                     has_control = False
 
@@ -2133,10 +2207,15 @@ def open_unified_popup_dialog(
                 switch_top_btn.icon_color = ft.Colors.AMBER if is_showing_control else None
                 switch_top_btn.style = None
                 switch_top_btn.tooltip = f"Showing control ({SWITCH_CONTROL_KEY})" if is_showing_control else f"Show control ({SWITCH_CONTROL_KEY})"
+                # Match AR button: same visibility rule (only when a control exists)
+                match_ar_btn.visible = bool(has_ctrl)
+                match_ar_btn.on_click = on_match_ar_click
                 # Expose the toggle for the 'p' hotkey
                 refresh._on_switch_control = on_switch_click
                 if switch_top_btn.page:
                     switch_top_btn.update()
+                if match_ar_btn.page:
+                    match_ar_btn.update()
             except Exception:
                 pass
 

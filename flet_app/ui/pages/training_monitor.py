@@ -893,9 +893,11 @@ def get_training_monitor_page_content():
         else:
             print(f"[Download] ERROR: No valid selection - path: {selected_path}")
 
-    def monitor_on_delete_click(_: ft.ControlEvent | None = None):
+    def perform_monitor_delete(_: ft.ControlEvent | None = None, dialog: ft.AlertDialog | None = None):
         selected_path = monitor_selected["full"]
         selected_name = monitor_selected["name"]
+        if dialog is not None and dialog.page:
+            dialog.page.close(dialog)
         if selected_path and selected_path != "(no folder selected)":
             try:
                 # Confirm deletion
@@ -926,6 +928,13 @@ def get_training_monitor_page_content():
                 # Handle deletion errors (permissions, folder not found, etc.)
                 print(f"Error deleting folder {selected_path}: {e}")
                 pass
+
+    def monitor_on_delete_click(_: ft.ControlEvent | None = None):
+        selected_path = monitor_selected["full"]
+        if not (selected_path and selected_path != "(no folder selected)"):
+            return
+        # Delete directly without confirmation popup
+        perform_monitor_delete()
 
     def update_button_states(is_enabled: bool):
         """Update button visual states based on selection"""
@@ -1246,9 +1255,11 @@ def get_training_monitor_page_content():
         except Exception:
             pass
 
-    def on_tensorboard_delete_click(_: ft.ControlEvent | None = None):
+    def perform_tensorboard_delete(_: ft.ControlEvent | None = None, dialog: ft.AlertDialog | None = None):
         selected_path = selected["full"]
         selected_name = selected["display"]
+        if dialog is not None and dialog.page:
+            dialog.page.close(dialog)
         if selected_path and selected_path != "":
             try:
                 # Confirm deletion
@@ -1302,6 +1313,42 @@ def get_training_monitor_page_content():
                 # Handle deletion errors (permissions, folder not found, etc.)
                 print(f"Error deleting tensorboard folder {selected_path}: {e}")
                 pass
+
+    def on_tensorboard_delete_click(_: ft.ControlEvent | None = None):
+        selected_path = selected["full"]
+        if not (selected_path and selected_path != ""):
+            return
+        page = tensorboard_delete_btn.page
+        if page is None:
+            # Fallback: perform deletion directly if no page is available
+            perform_tensorboard_delete()
+            return
+
+        confirm_dialog = ft.AlertDialog(
+            modal=True,
+            title=ft.Text("Delete folder?"),
+            content=ft.Text(
+                f"Are you sure you want to permanently delete:\n\n{selected_path}\n\nThis action cannot be undone.",
+                size=14,
+            ),
+            actions=[
+                ft.TextButton(
+                    text="Cancel",
+                    on_click=lambda e: page.close(confirm_dialog),
+                ),
+                ft.FilledButton(
+                    text="Delete",
+                    icon=ft.Icons.DELETE_FOREVER,
+                    style=ft.ButtonStyle(
+                        bgcolor=ft.Colors.RED_600,
+                        color=ft.Colors.WHITE,
+                    ),
+                    on_click=lambda e: perform_tensorboard_delete(dialog=confirm_dialog),
+                ),
+            ],
+            actions_alignment=ft.MainAxisAlignment.END,
+        )
+        page.open(confirm_dialog)
 
     monitor_btn = ft.ElevatedButton(
         "Monitor",

@@ -101,11 +101,16 @@ async def save_training_config_to_toml(training_tab_container):
                             frame_extraction_val = None
                             if hasattr(ds_block, 'get_frame_extraction'):
                                 frame_extraction_val = ds_block.get_frame_extraction()
+                            # Get target_frames value (used for chunk extraction)
+                            chunk_target_frames_val = None
+                            if hasattr(ds_block, 'get_chunk_target_frames'):
+                                chunk_target_frames_val = ds_block.get_chunk_target_frames()
                             datasets_to_save.append({
                                 'name': selected_name,
                                 'path': dir_path_val,
                                 'dtype': _dtype,
-                                'frame_extraction': frame_extraction_val
+                                'frame_extraction': frame_extraction_val,
+                                'chunk_target_frames': chunk_target_frames_val
                             })
                         except Exception:
                             pass
@@ -129,6 +134,34 @@ async def save_training_config_to_toml(training_tab_container):
                     })
             except Exception:
                 pass
+
+        # Add every dataset whose name matches the dataset_suffix field (suffix match).
+        # Suffix-added datasets get num_repeats = 1. Duplicates of already-selected
+        # datasets are skipped.
+        try:
+            suffix_val = ""
+            if config_page:
+                suffix_field_ref = getattr(config_page, 'dataset_suffix_field_ref', None)
+                if suffix_field_ref and suffix_field_ref.current:
+                    suffix_val = (suffix_field_ref.current.value or "").strip()
+                if not suffix_val:
+                    suffix_val = ((getattr(config_page, 'dataset_suffix_value', None) or {}).get("value") or "").strip()
+            if suffix_val:
+                from flet_app.ui.dataset_manager.dataset_utils import get_dataset_folders, _get_dataset_base_dir
+                existing_names = {d['name'] for d in datasets_to_save}
+                for found_name in sorted(get_dataset_folders()):
+                    if found_name.endswith(suffix_val) and found_name not in existing_names:
+                        found_base_dir, found_dtype = _get_dataset_base_dir(found_name)
+                        datasets_to_save.append({
+                            'name': found_name,
+                            'path': os.path.join(found_base_dir, found_name).replace('\\', '/'),
+                            'dtype': found_dtype,
+                            'frame_extraction': None,
+                            'chunk_target_frames': None,
+                            'num_repeats': 1,
+                        })
+        except Exception:
+            pass
 
         # Helper function to read config from a dataset's TOML file
         def _read_dataset_toml_config(dataset_name):
@@ -190,20 +223,33 @@ async def save_training_config_to_toml(training_tab_container):
                     pass
             return config
 
+        # Read each selected dataset's TOML once, up front, so the top-level
+        # fallback block below can mirror the Data Config UI instead of being
+        # hardcoded (previously it always wrote resolutions = [512, 512] even
+        # when the UI was set to e.g. [512, 768]).
+        dataset_configs = [_read_dataset_toml_config(ds_info['name']) for ds_info in datasets_to_save]
+
         lines = []
 
-        # Top-level fallback defaults (required by training code)
+        # Top-level fallback defaults (required by training code). These are
+        # only used for [[directory]] entries that leave a key unset, so mirror
+        # the first configured dataset to keep the file consistent with the UI.
+        primary_cfg = next((c for c in dataset_configs if c), {})
+        default_resolutions = primary_cfg.get('resolutions') or [512, 512]
+        default_min_ar = primary_cfg.get('min_ar', 0.5)
+        default_max_ar = primary_cfg.get('max_ar', 2.0)
+        default_num_ar_buckets = primary_cfg.get('num_ar_buckets', 2)
         lines.append("# Top-level fallback defaults")
-        lines.append("resolutions = [512, 512]")
-        lines.append("min_ar = 0.5")
-        lines.append("max_ar = 2.0")
-        lines.append("num_ar_buckets = 2")
+        lines.append(f"resolutions = {_fmt_list(default_resolutions)}")
+        lines.append(f"min_ar = {default_min_ar}")
+        lines.append(f"max_ar = {default_max_ar}")
+        lines.append(f"num_ar_buckets = {default_num_ar_buckets}")
         lines.append("")
 
         # Generate [[directory]] entries for each selected dataset
         for i, ds_info in enumerate(datasets_to_save):
-            # Read config from the dataset's TOML file
-            ds_config = _read_dataset_toml_config(ds_info['name'])
+            # Config was pre-read above (also used for the top-level defaults)
+            ds_config = dataset_configs[i]
 
             # Get values from TOML config, with defaults
             resolutions_raw = ds_config.get('resolutions', [])
@@ -213,12 +259,28 @@ async def save_training_config_to_toml(training_tab_container):
             max_ar_val = ds_config.get('max_ar', 2.0)
             num_ar_buckets_val = ds_config.get('num_ar_buckets', 7)
 
-            # Read control_path, negative_path, and mask_path from [[directory]] section
+            # Read control_path, control_path_v2, negative_path, and mask_path from [[directory]] section
             directory_config = ds_config.get('directory', [{}])[0] if ds_config.get('directory') else {}
             # Also check for values directly at top level (old format)
             control_path_val = ds_config.get('control_path') or directory_config.get('control_path')
+            control_path_v2_val = ds_config.get('control_path_v2') or directory_config.get('control_path_v2')
+            control_v2_prob_val = ds_config.get('control_v2_prob') or directory_config.get('control_v2_prob')
             negative_path_val = ds_config.get('negative_path') or directory_config.get('negative_path')
             mask_path_val = ds_config.get('mask_path') or directory_config.get('mask_path')
+
+            # The per-dataset TOML editor writes these relative to the datasets
+            # folder (e.g. 'Name/control'), but the trainer resolves relative
+            # paths against its CWD (the project root). Re-anchor them here.
+            def _resolve_against_dataset_dir(p):
+                if not p or os.path.isabs(str(p)):
+                    return p
+                candidate = os.path.join(os.path.dirname(ds_info['path']), str(p))
+                return candidate.replace('\\', '/') if os.path.isdir(candidate) else p
+
+            control_path_val = _resolve_against_dataset_dir(control_path_val)
+            control_path_v2_val = _resolve_against_dataset_dir(control_path_v2_val)
+            negative_path_val = _resolve_against_dataset_dir(negative_path_val)
+            mask_path_val = _resolve_against_dataset_dir(mask_path_val)
 
             # Auto-detect masks subdirectory if mask_path not explicitly set
             if not mask_path_val:
@@ -227,6 +289,43 @@ async def save_training_config_to_toml(training_tab_container):
                     if os.path.isdir(candidate):
                         mask_path_val = candidate
                         break
+
+            # Auto-detect control subdirectory (image-pair training, e.g.
+            # Flux-Kontext / Qwen-Image-Edit style) if control_path not
+            # explicitly set. Only enable it when it holds a matching pair for
+            # EVERY target image — the trainer raises on any missing pair.
+            _skip_exts = {'.txt', '.npz', '.json', '.parquet', '.bak', '.db', '.toml'}
+
+            def _control_dir_has_full_pairing(subdir_name):
+                candidate = os.path.join(ds_info['path'], subdir_name)
+                if not os.path.isdir(candidate):
+                    return None
+                try:
+                    target_stems = [
+                        os.path.splitext(f)[0]
+                        for f in os.listdir(ds_info['path'])
+                        if os.path.isfile(os.path.join(ds_info['path'], f))
+                        and os.path.splitext(f)[1].lower() not in _skip_exts
+                    ]
+                    control_stems = {
+                        os.path.splitext(f)[0]
+                        for f in os.listdir(candidate)
+                        if os.path.isfile(os.path.join(candidate, f))
+                    }
+                except Exception:
+                    target_stems, control_stems = [], set()
+                if target_stems and all(s in control_stems for s in target_stems):
+                    return candidate.replace('\\', '/')
+                return None
+
+            if not control_path_val:
+                control_path_val = _control_dir_has_full_pairing('control')
+
+            # Auto-detect control_v2 subdirectory (second control variant). Only meaningful
+            # together with the first control set — each training sample then uses one of
+            # the two controls at random. Same full-pairing requirement.
+            if control_path_val and not control_path_v2_val:
+                control_path_v2_val = _control_dir_has_full_pairing('control_v2')
 
             # Read control_args from last_config.toml if slider mode is enabled
             control_args_val = None
@@ -256,16 +355,19 @@ async def save_training_config_to_toml(training_tab_container):
             # we assume it's enabled if present
             enable_frame_buckets = bool(frame_buckets_list)
 
-            # Get num_repeats from dataset block if available
-            num_repeats_val = 1
-            config_page = getattr(training_tab_container, 'config_page_content', None)
-            if config_page:
-                ds_block = getattr(config_page, f'dataset_{datasets_to_save.index(ds_info) + 1}_block', None)
-                if ds_block and hasattr(ds_block, 'get_num_repeats'):
-                    try:
-                        num_repeats_val = int(ds_block.get_num_repeats())
-                    except Exception:
-                        num_repeats_val = 1
+            # Get num_repeats: an explicit per-entry value (suffix-added datasets
+            # carry num_repeats = 1) wins; otherwise read it from the dataset block
+            num_repeats_val = ds_info.get('num_repeats')
+            if num_repeats_val is None:
+                num_repeats_val = 1
+                config_page = getattr(training_tab_container, 'config_page_content', None)
+                if config_page:
+                    ds_block = getattr(config_page, f'dataset_{datasets_to_save.index(ds_info) + 1}_block', None)
+                    if ds_block and hasattr(ds_block, 'get_num_repeats'):
+                        try:
+                            num_repeats_val = int(ds_block.get_num_repeats())
+                        except Exception:
+                            num_repeats_val = 1
 
             lines.append("[[directory]]")
             lines.append("# The target images go in here. These are the images that the model will learn to produce.")
@@ -306,6 +408,11 @@ async def save_training_config_to_toml(training_tab_container):
             if frame_extraction_val:
                 lines.append(f"frame_extraction = \"{frame_extraction_val}\"")
 
+            # Target frames for chunk extraction (per-dataset, only when chunk mode is active)
+            chunk_target_frames_val = ds_info.get('chunk_target_frames')
+            if frame_extraction_val == 'chunk' and chunk_target_frames_val:
+                lines.append(f"target_frames = {chunk_target_frames_val}")
+
             # control_args (per-dataset, only if set and slider mode is enabled)
             if control_args_val is not None:
                 # Format as TOML array
@@ -313,9 +420,16 @@ async def save_training_config_to_toml(training_tab_container):
                     formatted_args = "[" + ", ".join(f'"{v}"' if isinstance(v, str) else str(v) for v in control_args_val) + "]"
                     lines.append(f"control_args = {formatted_args}")
 
-            # control_path, negative_path, and mask_path (per-dataset, only if set)
+            # control_path, control_path_v2, negative_path, and mask_path (per-dataset, only if set)
             if control_path_val:
                 lines.append(f"control_path = '{control_path_val}'")
+            if control_path_v2_val:
+                lines.append(f"control_path_v2 = '{control_path_v2_val}'")
+                try:
+                    if control_v2_prob_val is not None:
+                        lines.append(f"control_v2_prob = {float(control_v2_prob_val)}")
+                except (TypeError, ValueError):
+                    pass
             if negative_path_val:
                 lines.append(f"negative_path = '{negative_path_val}'")
             if mask_path_val:
@@ -432,8 +546,22 @@ async def save_training_config_to_toml(training_tab_container):
                 converted_lines.append(line)
             return '\n'.join(converted_lines)
 
+        # Convert flux3_klein to flux3 for last_config.toml (the trainer's
+        # model type for Flux3 is 'flux3'; the TE keeps type = 'flux3' already)
+        def _convert_flux3_klein_to_flux3(content: str) -> str:
+            """Convert flux3_klein model type to flux3 in last_config.toml"""
+            lines = content.split('\n')
+            converted_lines = []
+            for line in lines:
+                # Look for "type = 'flux3_klein'" in model section
+                if line.strip().startswith("type = ") and "'flux3_klein'" in line:
+                    line = line.replace("'flux3_klein'", "'flux3'")
+                converted_lines.append(line)
+            return '\n'.join(converted_lines)
+
         train_toml_text = _convert_wan22_to_wan(train_toml_text)
         train_toml_text = _convert_flux2_klein_to_flux2(train_toml_text)
+        train_toml_text = _convert_flux3_klein_to_flux3(train_toml_text)
 
         # 3) Save last_config.toml with updated dataset pointer
         out_path = last_config_path

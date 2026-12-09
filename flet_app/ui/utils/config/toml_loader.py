@@ -158,10 +158,31 @@ def populate_adapter_section(toml_data: dict, label_vals: dict) -> None:
         label_vals['adapter'] = ad.get('type')
     if 'rank' in ad:
         label_vals['a_rank'] = ad.get('rank')
+    if 'skip_alternate_blocks' in ad:
+        # Trainer flag -> 'alternate_blocks' checkbox (before lr_scheduler)
+        label_vals['alternate_blocks'] = ad.get('skip_alternate_blocks')
     if 'dtype' in ad:
         label_vals['a_dtype'] = ad.get('dtype')
     if 'init_from_existing' in ad:
         label_vals['init_from_existing'] = ad.get('init_from_existing')
+    if 'exclude_modules' in ad:
+        # Trainer-format regex -> friendly block spec for the UI field
+        # ('0-10, 15'). Unrecognized patterns are shown raw. MOSS-Image has a
+        # dedicated model-specific field; every other model uses the generic
+        # "Exclude blocks" field in Training settings.
+        try:
+            from .toml_builder import exclude_modules_to_block_spec
+            friendly = exclude_modules_to_block_spec(
+                ad['exclude_modules'], label_vals.get('Model Type')
+            )
+        except ImportError:
+            friendly = None
+        value = friendly if friendly is not None else ad['exclude_modules']
+        mt = str(label_vals.get('Model Type', '')).strip().lower()
+        if mt in ('moss_image', 'moss-image'):
+            label_vals['exclude_modules'] = value
+        else:
+            label_vals['exclude_blocks'] = value
 
 
 def populate_lora_section(toml_data: dict, label_vals: dict) -> None:
@@ -614,6 +635,7 @@ def update_ui_from_toml(container: Any, toml_data: dict) -> None:
     top_keys = [
         'output_dir', 'epochs', 'micro_batch_size_per_gpu', 'pipeline_stages',
         'gradient_accumulation_steps', 'gradient_clipping', 'warmup_steps',
+        'lr_scheduler',
         'activation_checkpointing', 'eval_every_n_epochs', 'eval_micro_batch_size_per_gpu',
         'eval_gradient_accumulation_steps', 'save_every_n_epochs', 'checkpoint_every_n_minutes',
         'partition_method', 'save_dtype', 'caching_batch_size', 'steps_per_print', 'video_clip_mode',

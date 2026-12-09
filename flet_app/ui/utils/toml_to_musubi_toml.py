@@ -355,6 +355,8 @@ def convert_toml_to_musubi_toml(last_data_config_path: str, last_config_path: st
         dir_frame_extraction = dir_info.get('frame_extraction', frame_extraction)
         # Get frame_stride from per-dataset setting (only for slide extraction)
         dir_frame_stride = dir_info.get('frame_stride', 39)
+        # Get chunk target_frames from per-dataset setting (only for chunk extraction)
+        dir_chunk_target_frames = dir_info.get('target_frames', None)
         # Get control_args for i2v preprocessing
         dir_control_args = dir_info.get('control_args', None)
 
@@ -429,9 +431,12 @@ def convert_toml_to_musubi_toml(last_data_config_path: str, last_config_path: st
             else:
                 cache_directory = os.path.join(dir_path, "cache_musubi") if dir_path else ""
 
-            # For multiple resolutions, append resolution to cache directory to make them unique
+            # Always append resolution to the cache directory so caches stay
+            # resolution-addressable: switching to (or from) multi-resolution
+            # setups, or changing the resolution, reuses existing caches
+            # instead of forcing a recache.
             # (skipped for H3 img slider: the slider TOML expects plain cache dirs)
-            if is_multi_resolution and not img_slider_enabled:
+            if not img_slider_enabled:
                 res_suffix = f"{resolution[0]}x{resolution[1]}"
                 unique_cache_dir = f"{cache_directory}_{res_suffix}"
             else:
@@ -477,15 +482,25 @@ def convert_toml_to_musubi_toml(last_data_config_path: str, last_config_path: st
                 dataset_config['video_directory'] = dir_path
 
             if dir_dataset_type not in ('image', 'audio'):
-                dataset_config['target_frames'] = dir_frame_buckets
+                if dir_frame_extraction == 'chunk' and dir_chunk_target_frames:
+                    # Chunk mode: use the dedicated target_frames value (clip length)
+                    # instead of frame_buckets, so max_frames (from frame_buckets)
+                    # and target_frames can differ.
+                    dataset_config['target_frames'] = [dir_chunk_target_frames]
+                else:
+                    dataset_config['target_frames'] = dir_frame_buckets
                 dataset_config['frame_extraction'] = dir_frame_extraction
                 if dir_frame_extraction == 'slide':
                     dataset_config['frame_stride'] = dir_frame_stride
                 if not is_h3:
                     dataset_config['target_fps'] = target_fps
-                    # Automatically set max_frames to the largest value in target_frames
-                    if dir_frame_buckets:
-                        dataset_config['max_frames'] = max(dir_frame_buckets)
+                # max_frames is the video-length cap derived from frame_buckets.
+                # It is independent of target_frames (chunk clip length), so it
+                # must be written even when chunk mode overrides target_frames.
+                # (H3 accepts max_frames — mmh3_cache.py writes it into this
+                # same file via its fixup; we now do it here explicitly.)
+                if dir_frame_buckets:
+                    dataset_config['max_frames'] = max(dir_frame_buckets)
                 # Add control_args if present (for i2v preprocessing)
                 if dir_control_args is not None:
                     dataset_config['control_args'] = dir_control_args

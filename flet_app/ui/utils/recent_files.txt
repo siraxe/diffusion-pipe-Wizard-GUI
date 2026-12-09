@@ -1,1 +1,5 @@
-/home/e/Dpipe/workspace/configs/ltx_test.toml
+/home/e/Dpipe/workspace/configs/h3_view_c.toml
+/home/e/Dpipe/workspace/configs/h3_scene_change.toml
+/home/e/Dpipe/workspace/configs/h3_EDGES.toml
+/home/e/Dpipe/workspace/configs/h3_lion_hand.toml
+/home/e/Dpipe/workspace/configs/h3_werewolf.toml
