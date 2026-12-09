@@ -1207,7 +1207,7 @@ def get_training_tab_content(page: ft.Page):
                 training_tab_container.training_proc = proc
                 start_btn = getattr(training_tab_container, 'start_btn', None)
                 if start_btn is not None:
-                    start_btn.text = "Cancel"
+                    start_btn.content = "Cancel"
                 if page is not None:
                     page.update()
             except Exception:
@@ -1256,7 +1256,6 @@ def get_training_tab_content(page: ft.Page):
                                 spans_line.append(ft.TextSpan(text, style=ft.TextStyle(color=ft.Colors.WHITE)))
                             return spans_line
                         line_counter = 0
-                        # Simple throttle state for animation to avoid jitter
                         import time as _t
                         import asyncio as _a
                         _buffer = []  # pending spans batches (each element is a list[TextSpan])
@@ -1265,7 +1264,6 @@ def get_training_tab_content(page: ft.Page):
                         async def _flush_buffer_periodically():
                             _flush_running["v"] = True
                             try:
-                                anim_wrap = getattr(monitor_content, 'training_console_anim', None)
                                 while True:
                                     try:
                                         if not _buffer:
@@ -1283,24 +1281,6 @@ def get_training_tab_content(page: ft.Page):
                                         new_total = spans_current + drained
                                         if training_console_text is not None:
                                             training_console_text.spans = new_total
-
-                                        # One smooth, scaled animation per batch
-                                        try:
-                                            if anim_wrap is not None:
-                                                lines_added = 1
-                                                try:
-                                                    lines_added = max(1, sum(s.text.count('\n') for s in drained if hasattr(s, 'text')))
-                                                except Exception:
-                                                    pass
-                                                top_pad = min(72, max(12, lines_added * 12))
-                                                anim_wrap.padding = ft.Padding.only(top=top_pad)
-                                                anim_wrap.update()
-                                                # small delay to allow implicit animate to kick in
-                                                await _a.sleep(0.016)
-                                                anim_wrap.padding = ft.Padding.only(top=0)
-                                                anim_wrap.update()
-                                        except Exception:
-                                            pass
 
                                         # Cleanup every batch to keep memory stable
                                         try:
@@ -1350,7 +1330,7 @@ def get_training_tab_content(page: ft.Page):
                         # Reset Start button and clear proc handle
                         try:
                             if hasattr(main_container, 'start_btn') and main_container.start_btn is not None:
-                                main_container.start_btn.text = "Start"
+                                main_container.start_btn.content = "Start"
                             training_tab_container.training_proc = None
                             main_container.training_proc = None
                         except Exception:
@@ -1483,9 +1463,14 @@ def get_training_tab_content(page: ft.Page):
 
             # Safety check: if button shows "Cancel" but no process is running, reset it
             if hasattr(main_container, 'start_btn') and main_container.start_btn is not None:
-                if main_container.start_btn.text == "Cancel" and training_proc is None:
+                start_btn = main_container.start_btn
+                # Flet 1.x buttons carry their label in .content (str or Control)
+                btn_label = start_btn.content
+                if isinstance(btn_label, ft.Text):
+                    btn_label = btn_label.value
+                if btn_label == "Cancel" and training_proc is None:
                     # Button state is out of sync, reset to Start
-                    main_container.start_btn.text = "Start"
+                    start_btn.content = "Start"
                     if e and e.page:
                         e.page.update()
                     return  # Don't start training after resetting button

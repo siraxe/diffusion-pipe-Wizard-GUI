@@ -1210,7 +1210,7 @@ def open_unified_popup_dialog(
                 caption_tf.value = caption_ext_tf.value or ""
             cap_container.visible = not expanded
             cap_ext_container.visible = expanded
-            expand_caption_btn.text = "Contract" if expanded else "Expand"
+            expand_caption_btn.content = "Contract" if expanded else "Expand"
             try:
                 if fields_row.page:
                     fields_row.update()

@@ -208,6 +208,7 @@ def _convert_bool_value(value):
 
 _VIS_ROWS = []         # [(row, [(child, key_or_None)])]
 _VIS_CONTAINERS = []   # [(container, [(child, key_or_None)])]
+_VIS_FIELDS = []       # [(leaf_control, key)] - fields nested inside rows' Columns
 _VIS_OVERRIDES = {}
 _VIS_ROOT = None    # key -> bool; load-path patch-ups, cleared per model change
 
@@ -376,6 +377,7 @@ def _register_visibility(root):
     """Cache full child lists for every row and every container holding rows."""
     _VIS_ROWS.clear()
     _VIS_CONTAINERS.clear()
+    _VIS_FIELDS.clear()
     global _VIS_ROOT
     _VIS_ROOT = root
     ref_to_key = {}
@@ -413,6 +415,12 @@ def _register_visibility(root):
                     walk(k, d + 1)
         else:
             for k in kids:
+                # Fields nested inside a row's Column/Container are not row
+                # children, so _keep never reaches them; register them here so
+                # apply_visibility can set their .visible from the predicate.
+                key = _child_key(k, ref_to_key)
+                if key is not None and not isinstance(k, ft.ResponsiveRow):
+                    _VIS_FIELDS.append((k, key))
                 walk(k, d + 1)
 
     walk(root)
@@ -540,6 +548,12 @@ def apply_visibility(page=None):
                 cont.content = nxt
         elif [id(c) for c in new] != [id(c) for c in (cont.controls or [])]:
             cont.controls = new
+    # Fields nested inside a row's Column/Container (the flux2/z_image rows)
+    # are not row children, so _keep never reaches them; set their visible
+    # straight from the predicate.
+    for c, k in _VIS_FIELDS:
+        if k in show:
+            c.visible = bool(show[k])
     mc = musubi_custom_section_ref.current if musubi_custom_section_ref else None
     if mc is not None:
         mc.expand = bool(show.get("__musubi_section__", True))

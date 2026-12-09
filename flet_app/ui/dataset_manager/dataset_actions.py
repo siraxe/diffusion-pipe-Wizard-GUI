@@ -232,7 +232,7 @@ async def run_dataset_script_command(
         progress_bar_ref.visible = True
         set_bottom_app_bar_height_func()
         button_ref.disabled = True
-        button_ref.text = f"{original_button_text.replace('Add', 'Adding')}..." # Dynamic button text
+        button_ref.content = f"{original_button_text.replace('Add', 'Adding')}..." # Dynamic button text
         try:
             page_ref.update()
         except Exception:
@@ -293,13 +293,13 @@ async def run_dataset_script_command(
 
     finally:
         current_caption_process["proc"] = None
-        button_ref.text = original_button_text
+        button_ref.content = original_button_text
         button_ref.disabled = False
         progress_bar_ref.visible = False
         set_bottom_app_bar_height_func() # Re-evaluate height in case output field is no longer visible
         # --- Restore Delete button after captioning completes or fails ---
         if delete_button_ref is not None and thumbnails_grid_control is not None:
-            delete_button_ref.text = "Delete"
+            delete_button_ref.content = "Delete"
             # The on_click for delete needs to be re-assigned to the correct handler in dataset_actions
             # This will be handled by passing the correct function reference from dataset_layout_tab
             # For now, keep it as a placeholder or assume it's set externally.
@@ -1151,7 +1151,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
         print(f"Detected {len(captioned_items)} objects with captions, modifying")
 
         # Change Delete button to Stop
-        dataset_delete_captions_button_control.text = "Stop"
+        dataset_delete_captions_button_control.content = "Stop"
         dataset_delete_captions_button_control.on_click = lambda evt: stop_captioning(
             evt,
             dataset_add_captions_button_control,
@@ -1446,7 +1446,7 @@ async def on_add_captions_click_with_model(e: ft.ControlEvent,
     # ---------------------------------------------------------------------
 
     # Change Delete button to Stop
-    dataset_delete_captions_button_control.text = "Stop"
+    dataset_delete_captions_button_control.content = "Stop"
     dataset_delete_captions_button_control.on_click = lambda evt: stop_captioning(
         evt,
         dataset_add_captions_button_control,
@@ -1610,7 +1610,7 @@ def stop_captioning(e: ft.ControlEvent,
 
 
     # Restore Delete button to its original state
-    delete_button.text = "Delete"
+    delete_button.content = "Delete"
     # Re-assign on_click to the correct handler in dataset_actions
     delete_button.on_click = lambda evt: on_delete_captions_click(evt, thumbnails_grid_control, selected_dataset_ref, processed_progress_bar_ref, processed_output_field_ref, set_bottom_app_bar_height_func, update_thumbnails_func)
     delete_button.tooltip = "Delete the captions.json file"
@@ -1618,7 +1618,7 @@ def stop_captioning(e: ft.ControlEvent,
     delete_button.update()
 
     # Restore Add Captions button state (if it was disabled)
-    add_button.text = "Add Captions" # Restore original text
+    add_button.content = "Add Captions" # Restore original text
     add_button.disabled = False # Re-enable button
     add_button.update()
 

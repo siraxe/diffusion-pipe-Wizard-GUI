@@ -329,6 +329,38 @@ def append_model_specific_lines(lines, get_value, model_type: str):
                     f"'{expand_model_path(p)}'" for p in adapters
                 ) + "]")
 
+    # ideogram4 (diffusion-pipe): Ideogram 4 / 4.6. ComfyUI-format files; the
+    # text encoder is Qwen3-VL-8B loaded with type = 'ideogram4'. The trainer
+    # detects 4.6 checkpoints (ref_latent_proj) on its own, so both versions
+    # share this layout.
+    if mt == 'ideogram4':
+        diffusion_model = get_value('diffusion_model', None)
+        if diffusion_model and str(diffusion_model).strip():
+            expanded_dm_path = expand_model_path(str(diffusion_model))
+            lines.append(f"diffusion_model = '{expanded_dm_path}'")
+        vae = get_value('vae', None)
+        if vae and str(vae).strip():
+            expanded_vae = expand_model_path(str(vae))
+            lines.append(f"vae = '{expanded_vae}'")
+        text_encoders = get_value('text_encoders', None)
+        if text_encoders and str(text_encoders).strip():
+            expanded_te = expand_model_path(str(text_encoders))
+            lines.append(f"text_encoders = [")
+            lines.append(f"    {{path = '{expanded_te}', type = 'ideogram4'}}")
+            lines.append(f"]")
+        shift = get_value('shift', None)
+        if _has(shift):
+            lines.append(f"shift = {shift}")
+        # Optional training adapter (Comfy-format LoRA) merged into the base
+        # weights before training. diffusion-pipe's key is merge_adapters.
+        adapter_path = get_value('adapter_path', None)
+        if _has(adapter_path):
+            adapters = _split_adapter_paths(adapter_path)
+            if adapters:
+                lines.append("merge_adapters = [" + ", ".join(
+                    f"'{expand_model_path(p)}'" for p in adapters
+                ) + "]")
+
     # hidream
     if mt == 'hidream':
         fs = get_value('flux_shift', True)
@@ -655,6 +687,33 @@ def populate_label_vals_from_model(model_dict: dict, label_vals: dict) -> str:
                 label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
         if 'shift' in model_dict:
             label_vals['shift'] = model_dict.get('shift')
+    elif mt_lower in ('ideogram4', 'ideogram46', 'ideogram_4'):
+        # ideogram4 uses the same field pattern as qwen_image_2_1/moss_image
+        # (diffusion_model, vae, text_encoders, shift + optional training adapter).
+        # The trainer type is 'ideogram4' for 4.0 and 4.6 alike.
+        mt = 'ideogram4'
+        if 'diffusion_model' in model_dict:
+            label_vals['diffusion_model'] = collapse_model_path(model_dict.get('diffusion_model'))
+        if 'vae' in model_dict:
+            label_vals['vae'] = collapse_model_path(model_dict.get('vae'))
+        if 'text_encoders' in model_dict:
+            text_encoders_val = model_dict.get('text_encoders')
+            if isinstance(text_encoders_val, list) and len(text_encoders_val) > 0:
+                first_encoder = text_encoders_val[0]
+                if isinstance(first_encoder, dict) and 'path' in first_encoder:
+                    label_vals['text_encoders'] = collapse_model_path(first_encoder['path'])
+                elif isinstance(first_encoder, str):
+                    label_vals['text_encoders'] = collapse_model_path(first_encoder)
+            elif isinstance(text_encoders_val, str):
+                label_vals['text_encoders'] = collapse_model_path(text_encoders_val)
+        if 'shift' in model_dict:
+            label_vals['shift'] = model_dict.get('shift')
+        # [model] merge_adapters -> adapter_path UI field
+        merge_adapters = model_dict.get('merge_adapters')
+        if isinstance(merge_adapters, list) and len(merge_adapters) > 0:
+            label_vals['adapter_path'] = ', '.join(collapse_model_path(str(m)) for m in merge_adapters)
+        elif isinstance(merge_adapters, str) and merge_adapters.strip():
+            label_vals['adapter_path'] = collapse_model_path(merge_adapters)
     elif mt_lower == 'sd3':
         if 'flux_shift' in model_dict:
             label_vals['flux_shift'] = model_dict.get('flux_shift')
@@ -764,7 +823,7 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
             pass
     is_musubi_trainer = (trainer_val == 'musubi')
 
-    is_wan22 = is_auraflow = is_chroma = is_flux = is_flux2 = is_flux3 = is_fibo2 = is_sd3 = is_ltx = is_ltx2 = is_lumina = is_sdxl = is_longcat = is_hunyuan_video = is_wan = is_z_image = is_anima = is_krea2 = is_minimax_h3 = is_qwen_image_2_1 = is_moss_image = False
+    is_wan22 = is_auraflow = is_chroma = is_flux = is_flux2 = is_flux3 = is_fibo2 = is_sd3 = is_ltx = is_ltx2 = is_lumina = is_sdxl = is_longcat = is_hunyuan_video = is_wan = is_z_image = is_anima = is_krea2 = is_minimax_h3 = is_qwen_image_2_1 = is_moss_image = is_ideogram4 = False
     try:
         mt = str(label_vals.get('Model Type', '')).strip().lower()
         is_wan22 = (mt == 'wan22')
@@ -775,6 +834,7 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
         is_flux3 = (mt in ('flux3_klein', 'flux3'))
         is_fibo2 = (mt == 'fibo2')
         is_krea2 = (mt == 'krea2')
+        is_ideogram4 = (mt in ('ideogram4', 'ideogram46', 'ideogram_4'))
         # minimax_h3_image shares qwen_image_2_1's visibility behavior:
         # flux2-row paths + optional adapter at full width, no shift field.
         is_qwen_image_2_1 = (mt in ('qwen_image_2_1', 'qwen_image_2.1', 'minimax_h3_image'))
@@ -811,6 +871,7 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
             is_flux3 = is_flux3 or (curv in ('flux3_klein', 'flux3'))
             is_fibo2 = is_fibo2 or (curv == 'fibo2')
             is_krea2 = is_krea2 or (curv == 'krea2')
+            is_ideogram4 = is_ideogram4 or (curv in ('ideogram4', 'ideogram46', 'ideogram_4'))
             is_qwen_image_2_1 = is_qwen_image_2_1 or (curv in ('qwen_image_2_1', 'qwen_image_2.1', 'minimax_h3_image'))
             is_moss_image = is_moss_image or (curv in ('moss_image', 'moss-image'))
             is_sd3 = is_sd3 or (curv == 'sd3')
@@ -909,7 +970,7 @@ def postprocess_visibility_after_apply(label_vals: dict, page: ft.Page, model_ty
     try:
         from flet_app.ui.pages.training_config import update_flux2_fields_visibility
         update_flux2_fields_visibility(
-            is_flux2 or is_krea2 or is_flux3 or is_fibo2 or is_minimax_h3_dpipe or is_qwen_image_2_1 or is_moss_image,
+            is_flux2 or is_krea2 or is_flux3 or is_fibo2 or is_minimax_h3_dpipe or is_qwen_image_2_1 or is_moss_image or is_ideogram4,
             label_vals.get('diffusion_model'),
             label_vals.get('vae'),
             label_vals.get('text_encoders'),

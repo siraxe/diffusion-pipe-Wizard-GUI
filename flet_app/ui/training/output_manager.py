@@ -328,17 +328,9 @@ class LogStreamer:
                 # Flatten list of lists
                 flat_spans = [span for sublist in chunk_of_span_lists for span in sublist]
                 
-                # Update UI via Controller
+                # Update UI via Controller (bounce animation disabled - it made the console jitter)
                 if flat_spans:
-                    trigger_anim = (self.controller.anim_control is not None)
-                    self.controller.append_spans(flat_spans, trigger_anim=trigger_anim)
-
-                    # If animating, handle the "reset" of the padding
-                    if trigger_anim and self.controller.anim_control:
-                        await asyncio.sleep(0.05)
-                        self.controller.anim_control.padding = ft.Padding.only(top=0)
-                        if self.controller.anim_control.page is not None:
-                            self.controller.anim_control.update()
+                    self.controller.append_spans(flat_spans, trigger_anim=False)
 
                 await asyncio.sleep(0.1) # 10 FPS update rate
                 
@@ -495,7 +487,7 @@ def start_output_streamer(proc, training_console_text, training_tab_container, m
     def on_done():
         try:
             if hasattr(main_container, 'start_btn') and main_container.start_btn:
-                main_container.start_btn.text = "Start"
+                main_container.start_btn.content = "Start"
                 main_container.start_btn.update()
             if hasattr(training_tab_container, 'training_proc'):
                 training_tab_container.training_proc = None

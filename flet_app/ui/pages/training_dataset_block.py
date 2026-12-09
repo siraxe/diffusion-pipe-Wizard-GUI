@@ -1,4 +1,5 @@
 import flet as ft
+import asyncio
 import os
 import cv2
 import numpy as np
@@ -647,6 +648,11 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
     chunk_target_frames_value = {"value": 39}  # Default target_frames value for chunk extraction
     is_ltx2_model = {"value": False}  # Track if model type is ltx-video-2
     num_repeats_value = {"value": 1}  # Default num_repeats value
+    # Type-to-search state for the dataset dropdown (same pattern as the
+    # Model Type dropdown): stash the selection on focus, blank the field so
+    # the first keystroke starts a fresh search, restore on blur if nothing
+    # was picked.
+    pre_focus_value = {"v": None}
     content_column_ref = ft.Ref[ft.Column]()
     dataset_dropdown_ref = ft.Ref[ft.Dropdown]()
     clear_button_ref = ft.Ref[ft.IconButton]()
@@ -984,6 +990,31 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
             except Exception:
                 pass
 
+    def on_dataset_focus(e):
+        """Blank the field when it gains focus so typing replaces it."""
+        ctl = e.control
+        if ctl.value is not None:
+            pre_focus_value["v"] = ctl.value
+        ctl.value = None
+
+    def on_dataset_blur(e):
+        """Restore the previous selection when focus is lost without a pick.
+
+        Deferred a beat: picking a menu item fires blur just before its select
+        event, so restoring immediately would overwrite the pick.
+        """
+        ctl = e.control
+        if ctl.value is None:
+            pg = e.page or ctl.page
+            if pg is not None:
+                pg.run_task(_restore_after_blur, ctl, pre_focus_value["v"])
+
+    async def _restore_after_blur(ctl: ft.Dropdown, prev):
+        await asyncio.sleep(0.15)
+        if ctl.value is None:
+            ctl.value = prev
+            ctl.update()
+
     def build_controls():
         folders = get_dataset_folders()
         folders = dict(sorted(folders.items(), key=lambda item: item[1].lower()))
@@ -1002,6 +1033,13 @@ def build_compact_dataset_block(label: str, initial_dataset: str = None):
             text_size=12,
             label_style=ft.TextStyle(size=11),
             scale=0.8,  # Scale to 80% like other dropdowns
+            # Same type-to-filter/search settings as the Model Type dropdown.
+            editable=True,
+            enable_filter=True,
+            # Cap the menu height at ~14 visible rows; the rest scrolls inside.
+            menu_height=576,
+            on_focus=on_dataset_focus,
+            on_blur=on_dataset_blur,
         )
         dataset_dropdown_ref.current = dataset_dropdown
         dataset_dropdown.disabled = len(folders) == 0

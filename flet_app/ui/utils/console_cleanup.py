@@ -14,8 +14,8 @@ CLEANUP_RATIO = 0.5  # Remove this fraction of lines when cleaning up (remove 50
 def cleanup_training_console(training_console_text):
     """
     Removes the oldest portion of training console text when it exceeds size limits.
-    Assumes newest entries are at the top of the list (prepended), so it
-    trims from the bottom when over threshold.
+    Newest entries are appended at the bottom of the list, so it trims from
+    the top when over threshold.
 
     Args:
         training_console_text: The flet Text control containing console spans
@@ -41,22 +41,23 @@ def cleanup_training_console(training_console_text):
 
         # Only trigger cleanup if we exceed the maximum line count
         if current_line_count > MAX_CONSOLE_LINES:
-            # Calculate how many lines to keep (keep newest portion at the top)
+            # Calculate how many lines to keep (keep newest portion at the bottom)
             lines_to_keep = int(current_line_count * (1 - CLEANUP_RATIO))
 
-            # Find the cutoff point scanning from the top (newest-first)
+            # Find the cutoff point scanning from the bottom (newest-first)
             line_count = 0
-            cutoff_index = len(current_spans) - 1  # default to keep all
+            cutoff_index = 0  # default to keep all
 
-            for i, span in enumerate(current_spans):
+            for i in range(len(current_spans) - 1, -1, -1):
+                span = current_spans[i]
                 if hasattr(span, 'text'):
                     line_count += span.text.count('\n')
                     if line_count >= lines_to_keep:
                         cutoff_index = i
                         break
 
-            # Keep only the newest portion at the top; drop bottom (older) lines
-            new_spans = current_spans[: cutoff_index + 1]
+            # Keep only the newest portion at the bottom; drop top (older) lines
+            new_spans = current_spans[cutoff_index:]
 
             # Add a cleanup notification at the top
             cleanup_notice = ft.TextSpan(

@@ -32,7 +32,9 @@ def create_textfield(label, value, hint_text=None, multiline=False, min_lines=1,
         tooltip=tooltip,
         keyboard_type=keyboard_type,
         ref=ref,
-        visible=visible,
+        # Flet stores `visible` verbatim; None would be treated as hidden by
+        # config extraction. None means "not specified", i.e. visible.
+        visible=True if visible is None else visible,
         data=data if data is not None else label,
         **merged_style,
     )

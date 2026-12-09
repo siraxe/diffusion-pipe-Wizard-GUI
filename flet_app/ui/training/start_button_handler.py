@@ -24,10 +24,11 @@ def set_button_state(main_container, text: str, page=None):
     try:
         start_btn = getattr(main_container, 'start_btn', None)
         if start_btn is not None:
-            start_btn.text = text
+            # Flet 1.x buttons use .content for their label (no .text property)
+            start_btn.content = text
             # Explicitly update the button itself
             start_btn.update()
-            logger.info(f"Set button to '{text}', button now shows: '{start_btn.text if start_btn else 'N/A'}'")
+            logger.info(f"Set button to '{text}', button now shows: '{start_btn.content if start_btn else 'N/A'}'")
         else:
             logger.warning("start_btn is None in main_container!")
         if page is not None:
@@ -41,7 +42,7 @@ def set_button_state(main_container, text: str, page=None):
 def reset_to_start_button(main_container, training_tab_container, page=None):
     try:
         if hasattr(main_container, 'start_btn') and main_container.start_btn is not None:
-            main_container.start_btn.text = "Start"
+            main_container.start_btn.content = "Start"
         if training_tab_container is not None:
             training_tab_container.training_proc = None
         main_container.training_proc = None
@@ -700,7 +701,7 @@ async def run_ltx2_training_flow(
 
         # Debug: verify button state was set
         start_btn = getattr(main_container, 'start_btn', None)
-        logger.info(f"Set button to Stop. Button text: {start_btn.text if start_btn else 'None'}")
+        logger.info(f"Set button to Stop. Button text: {start_btn.content if start_btn else 'None'}")
 
         return
     except Exception as e:

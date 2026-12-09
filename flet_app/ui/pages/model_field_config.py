@@ -1099,6 +1099,44 @@ MODEL_CONFIG = {
         "timestep_sm": "logit_normal",
         "transformer_dtype": "None",
     },
+    # Ideogram 4 / 4.6 (diffusion-pipe): ComfyUI-format files. The trainer type
+    # is 'ideogram4' for both versions; 4.6 checkpoints are detected by their
+    # ref_latent_proj weights (which also switch the latent normalization).
+    # Reference-image (edit) training uses the dataset control_path mechanism,
+    # like Flux Kontext. The text encoder is Qwen3-VL-8B (type = 'ideogram4').
+    "ideogram4": {
+        "aliases": ["ideogram4", "ideogram_4", "ideogram46"],
+        "show_fields": {
+            "checkpoint_path": False,
+            "diffusers_path": False,
+            "transformer_path": False,
+            "transformer_path_full": False,
+            "text_encoder_path": False,
+            "vae_path": False,
+            "llm_path": False,
+            "ckpt_path": False,
+            "clip_path": False,
+            "llama3_path": False,
+            "byt5_path": False,
+            "t5_path": False,
+            "single_file_path": False,
+            "diffusion_model": True,
+            "vae": True,
+            "text_encoders": True,
+            "shift": True,
+            # Optional training adapter (Comfy-format LoRA) merged into the
+            # base weights before training.
+            "adapter_path": True,
+        },
+        "defaults": {
+            "diffusion_model": "models/comfy/ideogram_4.6_int8_convrot.safetensors",
+            "vae": "models/vae/flux2-vae.safetensors",
+            "text_encoders": "models/text_encoders/qwen3vl_8b_bf16.safetensors",
+            "shift": "3",
+        },
+        "timestep_sm": "logit_normal",
+        "transformer_dtype": "float8",
+    },
 }
 
 

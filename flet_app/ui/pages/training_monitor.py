@@ -1168,8 +1168,8 @@ def get_training_monitor_page_content():
         try:
             if e and getattr(e, 'page', None):
                 # Open the current link text if visible
-                if left_info_link and left_info_link.text:
-                    launch_url(left_info_link.text)
+                if left_info_link and left_info_link.content:
+                    launch_url(left_info_link.content)
         except Exception:
             pass
     left_info_link = ft.TextButton(content="", on_click=_open_tb, visible=False)
@@ -1239,7 +1239,7 @@ def get_training_monitor_page_content():
                     tb_state["port"] = None
                 # Update link
                 url = f"http://127.0.0.1:{tb_state['port'] or 6006}/"
-                left_info_link.text = url
+                left_info_link.content = url
                 left_info_prefix.visible = True
                 left_info_link.visible = True
                 left_info_container.visible = True
@@ -1289,7 +1289,7 @@ def get_training_monitor_page_content():
                         tensorboard_delete_btn.update()
 
                     # Clear tensorboard link
-                    left_info_link.text = ""
+                    left_info_link.content = ""
                     left_info_prefix.visible = False
                     left_info_link.visible = False
                     left_info_container.visible = False
@@ -1666,12 +1666,10 @@ def get_training_monitor_page_content():
     )
 
     training_console_text = ft.Text(spans=[], selectable=True)
-    # Animated wrapper to allow smooth padding/size transitions when prepending
+    # Plain wrapper (bounce animation disabled: it made the console jitter)
     training_console_anim = ft.Container(
         content=training_console_text,
         padding=ft.Padding.only(top=0),
-        # Ease-in-out for balanced acceleration/deceleration
-        animate=ft.Animation(700, ft.AnimationCurve.EASE_IN_OUT),
     )
     # Set console reference for manual cleanup
     console_ref["training_console_text"] = training_console_text

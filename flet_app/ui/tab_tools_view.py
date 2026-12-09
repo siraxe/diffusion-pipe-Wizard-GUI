@@ -104,7 +104,7 @@ def get_models_tab_content(page: ft.Page):
         # Clear console
         console_rich.spans = []
         console_container.visible = True
-        download_btn.text = "Cancel"
+        download_btn.content = "Cancel"
         page.update()
 
         # Find script path and start subprocess
@@ -128,7 +128,7 @@ def get_models_tab_content(page: ft.Page):
             )
         except Exception as ex:
             page.show_dialog(ft.SnackBar(ft.Text(f"Failed to start job: {ex}")))
-            download_btn.text = "Download Model"
+            download_btn.content = "Download Model"
             page.update()
             return
 
@@ -220,7 +220,7 @@ def get_models_tab_content(page: ft.Page):
                 console_rich.spans = list(console_rich.spans or []) + [
                     ft.TextSpan(f"\n[Done] Exit code: {rc}\n", style=ft.TextStyle(color=ft.Colors.WHITE))
                 ]
-                download_btn.text = "Download Model"
+                download_btn.content = "Download Model"
                 
                 try:
                     page.update()

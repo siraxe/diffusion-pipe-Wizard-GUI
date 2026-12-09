@@ -26,6 +26,17 @@ except ImportError:
 # Config Extraction
 # =============================================================================
 
+def _control_visible(control: Any) -> bool:
+    """Return whether a control is visible.
+
+    Flet (1.x) stores ``visible`` as given at construction, and
+    ``create_textfield()`` historically passed ``visible=None`` for fields that
+    should be shown. None must be treated as visible; only an explicit False
+    hides a control.
+    """
+    return getattr(control, 'visible', True) is not False
+
+
 def extract_config_from_controls(control: Any) -> Dict:
     """Recursively extract values from Flet controls into a dictionary."""
     result = {}
@@ -43,12 +54,12 @@ def extract_config_from_controls(control: Any) -> Dict:
             key = getattr(child, 'data', None) or getattr(child, 'label', None)
             if key in ALWAYS_INCLUDE_FIELDS:
                 result[key] = child.value
-            elif getattr(child, 'visible', True):
+            elif _control_visible(child):
                 result[key] = child.value
         elif isinstance(child, ft.Dropdown):
             label = getattr(child, 'label', None)
             result_key = FIELD_TO_TOML_MAPPINGS.get(label, label)
-            current_visible = getattr(child, 'visible', True)
+            current_visible = _control_visible(child)
             # Extract the key from the dropdown Option object or use the string value directly
             # (dropdown.value can be an Option object when set from UI, or a string when loaded from TOML)
             if child.value is None:
@@ -62,7 +73,7 @@ def extract_config_from_controls(control: Any) -> Dict:
             elif current_visible:
                 result[result_key] = dropdown_value
         elif isinstance(child, ft.Checkbox):
-            if getattr(child, 'visible', True):
+            if _control_visible(child):
                 key = getattr(child, 'data', None) or child.label
                 if child.label in ['8_bit_te']:
                     key = child.label
@@ -160,7 +171,7 @@ def build_model_section(lines: List[str], cfg: Dict, _get: callable) -> None:
             lines.append(f"checkpoint_path = {quote(ckpt)}")
 
     # Base model paths (skip for SDXL and LTX)
-    skip_path_models = ('sdxl', 'ltx-video', 'ltx', 'ltx-video-2', 'minimaxh3', 'minimax_h3', 'minimax_h3_image')
+    skip_path_models = ('sdxl', 'ltx-video', 'ltx', 'ltx-video-2', 'minimaxh3', 'minimax_h3', 'minimax_h3_image', 'ideogram4')
     if mt_lower not in skip_path_models:
         diff_path = _get('diffusers_path', None)
         if diff_path and str(diff_path).strip():
@@ -176,9 +187,9 @@ def build_model_section(lines: List[str], cfg: Dict, _get: callable) -> None:
     lines.append("")
     lines.append(f"dtype = {quote(_get('dtype', 'bfloat16'))}")
 
-    # transformer_dtype (flux2/klein/flux3/fibo2/krea2/minimax_h3/qwen_image_2_1/moss_image use diffusion_model_dtype instead)
+    # transformer_dtype (flux2/klein/flux3/fibo2/krea2/minimax_h3/qwen_image_2_1/moss_image/ideogram4 use diffusion_model_dtype instead)
     t_dtype = str(_get('transformer_dtype', 'float8'))
-    _diffusion_dtype_models = ('flux2', 'flux2_klein_4b', 'flux2_klein_9b', 'flux3_klein', 'flux3', 'fibo2', 'krea2', 'minimax_h3', 'minimax_h3_image', 'qwen_image_2_1', 'moss_image')
+    _diffusion_dtype_models = ('flux2', 'flux2_klein_4b', 'flux2_klein_9b', 'flux3_klein', 'flux3', 'fibo2', 'krea2', 'minimax_h3', 'minimax_h3_image', 'qwen_image_2_1', 'moss_image', 'ideogram4')
     dtype_field = 'diffusion_model_dtype' if mt_lower in _diffusion_dtype_models else 'transformer_dtype'
     if t_dtype.strip().lower() == 'none':
         lines.append(f"#{dtype_field} = 'float8'")

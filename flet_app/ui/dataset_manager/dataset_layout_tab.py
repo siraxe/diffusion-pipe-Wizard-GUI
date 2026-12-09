@@ -2065,10 +2065,10 @@ def _on_get_frame_click(e: ft.ControlEvent, frame_count_tf: ft.TextField, button
     import threading
 
     # If extraction is running (button says "Stop"), cancel it
-    if button.text == "Stop":
+    if button.content == "Stop":
         print("Stopping frame extraction...")
         gpu_extract.cancel_extraction()
-        button.text = "Get Frame"
+        button.content = "Get Frame"
         button.tooltip = "Extract frames from selected videos (saves as PNG to frames_export folder)"
         button.update()
         e.page.show_dialog(ft.SnackBar(ft.Text("Frame extraction stopped")))
@@ -2172,12 +2172,12 @@ def _on_get_frame_click(e: ft.ControlEvent, frame_count_tf: ft.TextField, button
             e.page.update()
         finally:
             # Reset button state
-            button.text = "Get Frame"
+            button.content = "Get Frame"
             button.tooltip = "Extract frames from selected videos (saves as PNG to frames_export folder)"
             button.update()
 
     # Start extraction in background thread
-    button.text = "Stop"
+    button.content = "Stop"
     button.tooltip = "Click to stop frame extraction"
     button.update()
 

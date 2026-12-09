@@ -36,3 +36,23 @@ BaseControl.page = property(_page_or_none, _page_set)
 import warnings
 
 warnings.filterwarnings("ignore", message=r".*deprecated since version 1\.0\.0.*")
+
+# ---------------------------------------------------------------------------
+# Bottom popups (SnackBars)
+# ---------------------------------------------------------------------------
+# flet 1.x renders SnackBars as popups at the bottom of the page. The app
+# shows one for nearly every action (file saved, errors, ...), which is noisy.
+# Drop all of them globally. Set ENABLE_SNACKBARS = True to restore them.
+ENABLE_SNACKBARS = False
+
+if not ENABLE_SNACKBARS:
+    from flet.controls.base_page import BasePage
+
+    _original_show_dialog = BasePage.show_dialog
+
+    def _show_dialog_without_snackbars(self, dialog):
+        if isinstance(dialog, ft.SnackBar):
+            return
+        _original_show_dialog(self, dialog)
+
+    BasePage.show_dialog = _show_dialog_without_snackbars
