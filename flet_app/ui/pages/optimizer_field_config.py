@@ -48,6 +48,25 @@ OPTIMIZER_CONFIG = {
             "paramiter_swapping_factor": "0.1",
         },
     },
+    "automagic3": {
+        "aliases": ["automagic3", "automagic_3", "automagicv3"],
+        "show_prodigy_row": False,
+        # Shares the automagic row (min_lr/max_lr/clip_threshold); the
+        # v1-only knobs (lr_bump, parameter swapping) are hidden for it.
+        "show_automagic_row": True,
+        "show_automagic3_row": True,
+        "defaults": {
+            "lr": "1e-4",
+            "betas": "[0.9, 0.99]",
+            "weight_decay": "0.0",
+            "eps": "1e-30",
+            "min_lr": "1e-8",
+            "max_lr": "1e-3",
+            "clip_threshold": "1.0",
+            "polarity_history": "8",
+            "fused": "False",
+        },
+    },
     "adamw8bit": {
         "aliases": ["adamw8bit"],
         "show_prodigy_row": False,
@@ -138,6 +157,12 @@ def get_automagic_visibility(optimizer_name):
     return config.get("show_automagic_row", False) if config else False
 
 
+def get_automagic3_visibility(optimizer_name):
+    """Get the show_automagic3_row value for an optimizer."""
+    config = get_optimizer_config(optimizer_name)
+    return config.get("show_automagic3_row", False) if config else False
+
+
 def get_field_defaults(optimizer_name):
     """Get the defaults dict for an optimizer."""
     config = get_optimizer_config(optimizer_name)
@@ -202,11 +227,32 @@ def get_automagic_field_default(optimizer_name, field_name):
     return DEFAULT_AUTOMAGIC_VALUES.get(field_name, "")
 
 
+# Default values for automagic3-specific fields
+DEFAULT_AUTOMAGIC3_VALUES = {
+    "min_lr": "1e-8",
+    "max_lr": "1e-3",
+    "clip_threshold": "1.0",
+    "polarity_history": "8",
+    "fused": "False",
+}
+
+
+def get_automagic3_field_default(optimizer_name, field_name):
+    """Get the default value for an Automagic3 field."""
+    config = get_optimizer_config(optimizer_name)
+    if config and config.get("show_automagic3_row", False):
+        defaults = config.get("defaults", {})
+        if field_name in defaults:
+            return defaults[field_name]
+    return DEFAULT_AUTOMAGIC3_VALUES.get(field_name, "")
+
+
 # List of all optimizer types for the dropdown
 OPTIMIZER_OPTIONS = {
     "adamw_optimi": "AdamW Optimi",
     "prodigyplusschedulefree": "ProdigyPlusScheduleFree",
     "automagic": "Automagic",
+    "automagic3": "Automagic3",
     "adamw8bit": "AdamW 8-bit",
     "adamw8bitkahan": "AdamW 8-bit Kahan",
     "adamw": "AdamW",

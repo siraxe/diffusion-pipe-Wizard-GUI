@@ -277,11 +277,12 @@ def build_optimizer_section(lines: List[str], cfg: Dict, _get: callable) -> None
     if is_musubi:
         lines.append(f"scheduler_type = {quote(_get('scheduler_type', 'constant'))}")
 
-    is_automagic = 'automagic' in opt_type_lower
+    is_automagic3 = opt_type_lower in ('automagic3', 'automagic_3', 'automagicv3')
+    is_automagic = ('automagic' in opt_type_lower) and not is_automagic3
     is_prodigy = 'prodigy' in opt_type_lower
 
     # Non-musubi, non-automagic: write standard fields
-    if not is_musubi and not is_automagic:
+    if not is_musubi and not is_automagic and not is_automagic3:
         lines.append(f"lr = {_get('lr', 2e-5)}")
         lines.append(f"betas = {_get('betas', '[0.9, 0.99]')}")
         lines.append(f"weight_decay = {_get('weight_decay', 0.01)}")
@@ -298,8 +299,14 @@ def build_optimizer_section(lines: List[str], cfg: Dict, _get: callable) -> None
         if schedulefree_c_val and float(schedulefree_c_val) != 0.0:
             lines.append(f"schedulefree_c = {schedulefree_c_val}")
 
-    # Automagic fields (diffusion-pipe: also write lr for starting lr)
-    if is_automagic:
+    # Automagic3 (ostris/ai-toolkit) fields. It only accepts lr, min_lr,
+    # max_lr, beta2, eps (float), clip_threshold, weight_decay,
+    # polarity_history and fused - writing v1's lr_bump / swapping keys
+    # would raise TypeError in its constructor.
+    if is_automagic3:
+        _write_automagic3_fields(lines, _get)
+    # Automagic v1 fields (diffusion-pipe: also write lr for starting lr)
+    elif is_automagic:
         if not is_musubi:
             # Write lr as starting lr for automagic
             lr_val = _get('lr', 1e-6)
@@ -314,6 +321,39 @@ def build_optimizer_section(lines: List[str], cfg: Dict, _get: callable) -> None
                 _write_automagic_fields(lines, _get)
         else:
             _write_automagic_fields(lines, _get)
+
+
+def _write_automagic3_fields(lines: List[str], _get: callable) -> None:
+    """Write Automagic3 optimizer fields (ostris/ai-toolkit automagic3)."""
+    lines.append(f"lr = {_get('lr', 1e-4)}")
+
+    ph_val = _get('polarity_history', 8)
+    try:
+        ph_val = int(float(ph_val))
+    except (TypeError, ValueError):
+        ph_val = 8
+
+    eps_val = _get('eps', 1e-30)
+    # The shared eps field may still hold v1's [min, max] tuple; Automagic3
+    # expects a single float.
+    if isinstance(eps_val, str) and eps_val.strip().startswith('['):
+        try:
+            import tomllib
+            eps_val = tomllib.loads(f"eps = {eps_val}")["eps"][0]
+        except Exception:
+            eps_val = 1e-30
+
+    fused_val = _get('fused', False)
+    if not isinstance(fused_val, bool):
+        fused_val = str(fused_val).strip().lower() in ('true', '1', 'yes', 'on')
+
+    lines.append(f"min_lr = {_get('min_lr', 1e-8)}")
+    lines.append(f"max_lr = {_get('max_lr', 1e-3)}")
+    lines.append(f"clip_threshold = {_get('clip_threshold', 1.0)}")
+    lines.append(f"weight_decay = {_get('weight_decay', 0.0)}")
+    lines.append(f"eps = {eps_val}")
+    lines.append(f"polarity_history = {ph_val}")
+    lines.append(f"fused = {toml_bool(fused_val)}")
 
 
 def _write_automagic_fields(lines: List[str], _get: callable) -> None:

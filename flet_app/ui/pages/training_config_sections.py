@@ -1111,6 +1111,23 @@ def get_training_config_page_content():
                             ft.Checkbox(label="do_paramiter_swapping", value=False, col=2, ref=do_paramiter_swapping_field_ref),
                             create_textfield("paramiter_swapping_factor", "0.1", col=2, expand=True, ref=paramiter_swapping_factor_field_ref),
                         ], spacing=4, ref=automagic_row_ref, visible=False),
+                        # Automagic3-specific row (ostris/ai-toolkit automagic3)
+                        ft.ResponsiveRow(controls=[
+                            create_textfield(
+                                "polarity_history", "8", col=3, expand=True,
+                                ref=polarity_history_field_ref,
+                                tooltip="Automagic3: sign-history window H (2-64). Longer "
+                                        "windows react more slowly but with more decisive votes.",
+                            ),
+                            ft.Checkbox(
+                                label="fused", value=False, col=3,
+                                ref=fused_checkbox_ref,
+                                tooltip="Automagic3: update each parameter inside the backward "
+                                        "pass (upstream default: on). Bypasses gradient clipping "
+                                        "and the NaN guard; use only with "
+                                        "gradient_accumulation_steps = 1.",
+                            ),
+                        ], spacing=4, ref=automagic3_row_ref, visible=False),
                     ], spacing=6),
                     padding=ft.Padding.all(10),
                     border=ft.Border.all(1, ft.Colors.with_opacity(0.3, ft.Colors.GREY_600)),

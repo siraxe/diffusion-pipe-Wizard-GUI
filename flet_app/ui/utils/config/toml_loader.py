@@ -141,9 +141,10 @@ def populate_optimizer_section(toml_data: dict, label_vals: dict) -> None:
         if k in opt:
             label_vals[k] = opt.get(k)
 
-    # Automagic-specific fields
+    # Automagic-specific fields (v1 + v3)
     for k in ('min_lr', 'max_lr', 'lr_bump', 'clip_threshold',
-              'do_paramiter_swapping', 'paramiter_swapping_factor'):
+              'do_paramiter_swapping', 'paramiter_swapping_factor',
+              'polarity_history', 'fused'):
         if k in opt:
             label_vals[k] = opt.get(k)
 
@@ -548,6 +549,14 @@ def apply_all_values(container: Any, label_vals: dict, page: Any) -> None:
                 on_optimizer_type_change(e, from_toml_load=True)
         except Exception:
             pass
+
+    # The optimizer handler rebuilds conditional rows (removing/restoring
+    # controls such as Automagic3's polarity_history/fused). Apply the loaded
+    # values one more time so restored controls get their TOML values.
+    try:
+        apply_values_recursive(container.config_page_content, label_vals, page)
+    except Exception:
+        pass
 
 
 def handle_dataset_selection(toml_data: dict, container: Any, page: Any) -> None:

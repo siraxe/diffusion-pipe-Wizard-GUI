@@ -180,6 +180,10 @@ clip_threshold_field_ref = ft.Ref[ft.TextField]()
 do_paramiter_swapping_field_ref = ft.Ref[ft.Checkbox]()
 paramiter_swapping_factor_field_ref = ft.Ref[ft.TextField]()
 automagic_row_ref = ft.Ref[ft.ResponsiveRow]()
+# Automagic3 (ostris/ai-toolkit) extra fields
+polarity_history_field_ref = ft.Ref[ft.TextField]()
+fused_checkbox_ref = ft.Ref[ft.Checkbox]()
+automagic3_row_ref = ft.Ref[ft.ResponsiveRow]()
 
 # Section visibility refs for conditional UI
 standard_training_section_ref = ft.Ref[ft.ResponsiveRow]()
@@ -501,6 +505,25 @@ def _compute_show():
     show["__std_eval__"] = not uses_musubi
     show["__row_model_path__"] = (bool(show.get("model_path"))
                                   or bool(show.get("adapter_path")))
+
+    # Optimizer-dependent fields. Automagic3 shares min_lr/max_lr/
+    # clip_threshold with v1 but not the v1-only lr_bump / parameter-swapping
+    # knobs, and adds polarity_history/fused.
+    opt_sel = (optimizer_type_dropdown_ref.current.value
+               if optimizer_type_dropdown_ref and optimizer_type_dropdown_ref.current
+               else None)
+    if hasattr(opt_sel, 'key'):
+        opt_sel = opt_sel.key
+    opt_key = ofc.get_optimizer_key(ofc.normalize_optimizer_name(opt_sel))
+    is_automagic3 = (opt_key == 'automagic3')
+    show["lr_bump"] = not is_automagic3
+    show["do_paramiter_swapping"] = not is_automagic3
+    show["paramiter_swapping_factor"] = not is_automagic3
+    # NOTE: polarity_history/fused must NOT be keyed here. Their row is shown
+    # via automagic3_row_ref.visible; keying them False at build makes the row
+    # empty, and apply_visibility prunes empty rows from the tree, so the
+    # later row.update() would raise "Control must be added to the page first".
+
     show.update(_VIS_OVERRIDES)
     return show
 
@@ -969,11 +992,28 @@ def on_optimizer_type_change(e, from_toml_load=False):
         prodigy_row.update()
 
     show_automagic = ofc.get_automagic_visibility(optimizer_type)
+    show_automagic3 = ofc.get_automagic3_visibility(optimizer_type)
     automagic_row = automagic_row_ref.current
 
     if automagic_row:
         automagic_row.visible = show_automagic
         automagic_row.update()
+
+    automagic3_row = automagic3_row_ref.current
+    if automagic3_row:
+        automagic3_row.visible = show_automagic3
+        try:
+            automagic3_row.update()
+        except RuntimeError:
+            # Row not mounted yet (e.g. handler fired during config load).
+            pass
+
+    # Rebuild row/field visibility so Automagic3 hides the v1-only knobs
+    # (lr_bump / parameter swapping) and shows polarity_history/fused.
+    try:
+        apply_visibility()
+    except Exception:
+        pass
 
     # Only update field values when user manually changes dropdown,
     # NOT when loading from TOML (values already set correctly)
@@ -997,7 +1037,8 @@ def on_optimizer_type_change(e, from_toml_load=False):
     initial_eps_defaults = {"1e-8", "[1e-30, 0.001]", "", "None"}
 
     initial_prodigy_defaults = {"None", "", "1e-6", "1.0", "0.0"}
-    initial_automagic_defaults = {"1e-7", "1e-3", "1e-6", "1.0", "False", "0.1", "", "None"}
+    initial_automagic_defaults = {"1e-7", "1e-8", "1e-3", "1e-6", "1.0", "False", "0.1", "", "None"}
+    initial_automagic3_defaults = {"1e-7", "1e-8", "1e-3", "1.0", "8", "False", "", "None"}
 
     # Update standard fields only if at initial default
     _update_if_at_default(lr_field_ref, ofc.get_standard_field_default(optimizer_type, "lr"), initial_lr_defaults)
@@ -1026,6 +1067,19 @@ def on_optimizer_type_change(e, from_toml_load=False):
                 do_paramiter_swapping_field_ref.current.value = _convert_bool_value(default_val)
                 do_paramiter_swapping_field_ref.current.update()
         _update_if_at_default(paramiter_swapping_factor_field_ref, ofc.get_automagic_field_default(optimizer_type, "paramiter_swapping_factor"), initial_automagic_defaults)
+
+    # Automagic3-specific fields
+    if show_automagic3:
+        _update_if_at_default(min_lr_field_ref, ofc.get_automagic3_field_default(optimizer_type, "min_lr"), initial_automagic3_defaults)
+        _update_if_at_default(max_lr_field_ref, ofc.get_automagic3_field_default(optimizer_type, "max_lr"), initial_automagic3_defaults)
+        _update_if_at_default(clip_threshold_field_ref, ofc.get_automagic3_field_default(optimizer_type, "clip_threshold"), initial_automagic3_defaults)
+        _update_if_at_default(polarity_history_field_ref, ofc.get_automagic3_field_default(optimizer_type, "polarity_history"), initial_automagic3_defaults)
+        if fused_checkbox_ref and fused_checkbox_ref.current:
+            current = fused_checkbox_ref.current.value
+            if current in [False, None] or str(current) in initial_automagic3_defaults:
+                fused_checkbox_ref.current.value = _convert_bool_value(
+                    ofc.get_automagic3_field_default(optimizer_type, "fused"))
+                fused_checkbox_ref.current.update()
 
     page = e.control.page if hasattr(e.control, 'page') else None
     if page:
