@@ -97,6 +97,19 @@ def build_training_section(lines: List[str], cfg: Dict, _get: callable) -> None:
         if val is not None:
             lines.append(f"{key} = {val}")
 
+    # Caption dropout (top-level diffusion-pipe key; musubi ignores it)
+    unc = _get('uncond_fraction', None)
+    try:
+        unc_val = float(str(unc).strip()) if unc is not None and str(unc).strip() != '' else 0.0
+    except (TypeError, ValueError):
+        unc_val = 0.0
+    trainer = str(cfg.get('Trainer', '')).lower() if cfg.get('Trainer') else ''
+    if trainer != 'musubi':
+        if unc_val > 0:
+            lines.append(f"uncond_fraction = {unc_val}")
+        else:
+            lines.append("#uncond_fraction = 0.1")
+
     lr_sched = _get('lr_scheduler', 'constant')
     if lr_sched is not None and str(lr_sched).strip() != '':
         lines.append(f"lr_scheduler = {quote(lr_sched)}")

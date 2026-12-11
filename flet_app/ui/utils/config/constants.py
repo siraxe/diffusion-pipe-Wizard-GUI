@@ -102,6 +102,7 @@ DEFAULTS: Dict[str, Any] = {
     'gradient_accumulation_steps': 1,
     'gradient_clipping': None,
     'warmup_steps': None,
+    'uncond_fraction': None,
     'lr_scheduler': 'constant',
     'activation_checkpointing': 'unsloth',
 

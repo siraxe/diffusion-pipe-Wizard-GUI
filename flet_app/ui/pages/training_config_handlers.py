@@ -145,6 +145,9 @@ def _apply_model_defaults(model_config):
         # Z-image specific
         "z_image_diffusion_model_dtype_fp8": z_image_diffusion_model_dtype_checkbox_ref,
         "attn_chunking": attn_chunking_checkbox_ref,
+        # Ideogram 4.6 training options
+        "include_adaln": include_adaln_checkbox_ref,
+        "approx_shift": approx_shift_checkbox_ref,
         # LTX2 specific - t_type dropdown handles slider/ic_lora/vace_lora selection
         "flash_attn": flash_attn_checkbox_ref,
         "use_mask": use_mask_checkbox_ref,
@@ -301,6 +304,9 @@ def on_model_type_change(e, from_toml_load=False):
             "z_image_vae": z_image_vae_field_ref,
             "z_image_text_encoders": z_image_text_encoders_field_ref,
             "z_image_merge_adapters": z_image_merge_adapters_field_ref,
+            # Ideogram 4.6 training options
+            "include_adaln": include_adaln_checkbox_ref,
+            "approx_shift": approx_shift_checkbox_ref,
         }
         mfc.reset_all_model_fields(field_refs_to_reset)
 

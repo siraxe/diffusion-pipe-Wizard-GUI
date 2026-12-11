@@ -644,6 +644,7 @@ def update_ui_from_toml(container: Any, toml_data: dict) -> None:
     top_keys = [
         'output_dir', 'epochs', 'micro_batch_size_per_gpu', 'pipeline_stages',
         'gradient_accumulation_steps', 'gradient_clipping', 'warmup_steps',
+        'uncond_fraction',
         'lr_scheduler',
         'activation_checkpointing', 'eval_every_n_epochs', 'eval_micro_batch_size_per_gpu',
         'eval_gradient_accumulation_steps', 'save_every_n_epochs', 'checkpoint_every_n_minutes',

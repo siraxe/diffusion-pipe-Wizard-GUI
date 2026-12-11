@@ -130,7 +130,7 @@ def get_training_config_page_content():
                         create_dropdown(
                             "timestep_sm",
                             "logit_normal",
-                            {"logit_normal": "logit_normal", "uniform": "uniform", "None": "None"},
+                            {"logit_normal": "logit_normal", "uniform": "uniform", "cosine_mix": "cosine_mix", "None": "None"},
                             col=2, expand=True, scale=0.8, ref=timestep_sm_dropdown_ref,
                             visible=_should_show_field("timestep_sm")
                         ),
@@ -396,6 +396,37 @@ def get_training_config_page_content():
                         ref=flux2_row_ref,
                         visible=_should_show_field("diffusion_model")
                     ),
+                    # Ideogram 4.6 training options (diffusion-pipe): whether the
+                    # per-block AdaLN modulation is in the LoRA, and whether the
+                    # official logit-normal timesteps replace shift/sigmoid_scale.
+                    ft.ResponsiveRow(controls=[
+                        ft.Checkbox(
+                            label="include AdaLN in LoRA",
+                            value=True,
+                            scale=0.8,
+                            ref=include_adaln_checkbox_ref,
+                            data="include_adaln",
+                            visible=_should_show_field("include_adaln"),
+                            col=6,
+                            tooltip="Ideogram 4.6 only. The per-block AdaLN modulation is a Linear "
+                                    "inside each transformer block and is adapted by default. "
+                                    "Uncheck to train attention + MLP only, as Ideogram's official "
+                                    "recipe does.",
+                        ),
+                        ft.Checkbox(
+                            label="approx. reference timesteps",
+                            value=False,
+                            scale=0.8,
+                            ref=approx_shift_checkbox_ref,
+                            data="approx_shift",
+                            visible=_should_show_field("approx_shift"),
+                            col=6,
+                            tooltip="Ideogram 4.6 only. Sample the official logit-normal timesteps "
+                                    "(mean 1, std 1) instead of applying shift and sigmoid_scale "
+                                    "above. Those two fields are ignored when this is on.",
+                        ),
+                    ], spacing=2, ref=ideogram46_row_ref,
+                       visible=_should_show_field("include_adaln")),
                     # MOSS-Image: choose which main transformer blocks get the
                     # LoRA adapter. Friendly ranges are converted to the peft
                     # exclude_modules regex (layers.N.*) when the TOML is saved.
@@ -953,6 +984,14 @@ def get_training_config_page_content():
                             create_textfield("epochs", 1000, expand=True),
                             create_textfield("pipeline_stages", 1, expand=True),
                             create_textfield("gradient_clipping", 1.0, expand=True),
+                            create_textfield(
+                                "caption_drop", 0, expand=True,
+                                data="uncond_fraction",
+                                keyboard_type=ft.KeyboardType.NUMBER,
+                                tooltip="Caption dropout (diffusion-pipe): fraction of training samples that "
+                                        "use the empty-caption (unconditional) text embeddings. 0 disables. "
+                                        "Typical: 0.05-0.15. Saved as uncond_fraction.",
+                            ),
                         ], col=6, spacing=6),
                         ft.Column([
                             create_textfield("warmup_steps", 0, expand=True),

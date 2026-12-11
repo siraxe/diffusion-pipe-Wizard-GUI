@@ -356,6 +356,18 @@ def append_model_specific_lines(lines, get_value, model_type: str):
         sigmoid_scale = get_value('sigmoid_scale', None)
         if _has(sigmoid_scale):
             lines.append(f"sigmoid_scale = {sigmoid_scale}")
+        # Whether the per-block AdaLN modulation is in the LoRA (default true),
+        # and whether the official logit-normal timesteps replace shift/sigmoid_scale.
+        include_adaln = get_value('include_adaln', True)
+        if include_adaln is not None:
+            adaln_bool = str(include_adaln).strip().lower() in ('1', 'true', 'yes', 'on') \
+                if not isinstance(include_adaln, bool) else include_adaln
+            lines.append(f"include_adaln = {'true' if adaln_bool else 'false'}")
+        approx_shift = get_value('approx_shift', False)
+        if approx_shift is not None:
+            approx_bool = str(approx_shift).strip().lower() in ('1', 'true', 'yes', 'on') \
+                if not isinstance(approx_shift, bool) else approx_shift
+            lines.append(f"approx_shift = {'true' if approx_bool else 'false'}")
         # Optional training adapter (Comfy-format LoRA) merged into the base
         # weights before training. diffusion-pipe's key is merge_adapters.
         adapter_path = get_value('adapter_path', None)
@@ -715,6 +727,10 @@ def populate_label_vals_from_model(model_dict: dict, label_vals: dict) -> str:
             label_vals['shift'] = model_dict.get('shift')
         if 'sigmoid_scale' in model_dict:
             label_vals['sigmoid_scale'] = model_dict.get('sigmoid_scale')
+        # Training options with defaults (so a TOML without the keys resets
+        # the checkboxes to the trainer's defaults on load).
+        label_vals['include_adaln'] = model_dict.get('include_adaln', True)
+        label_vals['approx_shift'] = model_dict.get('approx_shift', False)
         # [model] merge_adapters -> adapter_path UI field
         merge_adapters = model_dict.get('merge_adapters')
         if isinstance(merge_adapters, list) and len(merge_adapters) > 0:

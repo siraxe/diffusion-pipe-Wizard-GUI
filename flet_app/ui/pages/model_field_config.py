@@ -1127,6 +1127,9 @@ MODEL_CONFIG = {
             # Std of the model's logit-normal sampling schedule (official
             # Ideogram 4.6 preset: std=2.25).
             "sigmoid_scale": True,
+            # LoRA scope and timestep options (see the checkbox row below).
+            "include_adaln": True,
+            "approx_shift": True,
             # Optional training adapter (Comfy-format LoRA) merged into the
             # base weights before training.
             "adapter_path": True,
@@ -1137,6 +1140,8 @@ MODEL_CONFIG = {
             "text_encoders": "models/text_encoders/qwen3vl_8b_bf16.safetensors",
             "shift": "3",
             "sigmoid_scale": "2.25",
+            "include_adaln": True,
+            "approx_shift": False,
         },
         "timestep_sm": "logit_normal",
         "transformer_dtype": "float8",
@@ -1275,6 +1280,8 @@ DEFAULT_FIELD_VISIBILITY = {
     "text_encoders": False,
     "shift": False,
     "sigmoid_scale": False,
+    "include_adaln": False,
+    "approx_shift": False,
     "text_length": False,
     "control_noise": False,
     "paired_shift": False,
@@ -1362,6 +1369,8 @@ RESETTABLE_FIELDS = [
 SPECIAL_RESET_VALUES = {
     "hidream_4bit": True,
     "hidream_tdtype": False,
+    "include_adaln": True,
+    "approx_shift": False,
 }
 
 def get_field_visibility(model_name, field_name):
